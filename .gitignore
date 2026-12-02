@@ -1,0 +1,20 @@
+# Зависимости и сборка
+node_modules/
+app/node_modules/
+app/dist/
+.tmp/
+app/.tmp/
+
+# Кэши пакетных менеджеров
+.npm-cache/
+app/.npm-cache/
+.pnpm-store/
+
+# Архивы сборки: собираются заново, в репозитории не нужны
+pult-dist.zip
+*.zip
+
+# Системный мусор
+.DS_Store
+Thumbs.db
+desktop.ini

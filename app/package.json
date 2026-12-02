@@ -1,0 +1,35 @@
+{
+  "name": "zemi-istoka-console",
+  "private": true,
+  "version": "0.19.1",
+  "type": "module",
+  "description": "Пульт ведущего настольной игры «Земли истока» — офлайн PWA для iPhone",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "verify": "node tools/check-pwa.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "content": "node tools/build-content.mjs"
+  },
+  "dependencies": {
+    "dexie": "^4.0.11",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "workbox-window": "^7.3.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "fake-indexeddb": "^6.0.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vite-plugin-pwa": "^0.21.1",
+    "vitest": "^3.0.5"
+  }
+}
