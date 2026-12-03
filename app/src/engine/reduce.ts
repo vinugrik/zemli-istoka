@@ -8,7 +8,7 @@
 import { oilKey, taskKey, type ContentIndex } from '../content/build';
 import type { CellDef, ResourceDelta, RoadDef } from '../content/schema';
 import { advance, cellByNumber, farCellNumber, nearCellNumber } from './movement';
-import { applyDelta, canAfford, formatDelta, isEmptyDelta, lackingFor } from './resources';
+import { RESOURCE_KEYS, applyDelta, canAfford, formatDelta, isEmptyDelta, lackingFor } from './resources';
 import {
   BAZAAR_ARTIFACT_PRICE,
   BAZAAR_SERVICES,
@@ -126,7 +126,7 @@ function nextVisitId(player: PlayerState): string {
 
 /** Выбор масла, положенный после первого перемещения от завершённой земли. */
 function startPendingOil(player: PlayerState, departedCode: string): void {
-  if (player.pendingOil) return;
+  if (player.pendingOil || player.oilDue) return;
   const visit = [...player.visits]
     .reverse()
     .find(
@@ -138,10 +138,11 @@ function startPendingOil(player: PlayerState, departedCode: string): void {
         !player.oils.some((oil) => oil.visitId === v.id),
     );
   if (!visit || visit.sphere === undefined) return;
-  player.pendingOil = {
+  // Само масло выбирается в начале следующей своей очереди: при выходе из
+  // локации путник ещё не видел подборку и не может решить осознанно.
+  player.oilDue = {
     locationCode: departedCode,
     sphere: visit.sphere,
-    reason: 'main',
     visitId: visit.id,
   };
 }
@@ -191,9 +192,10 @@ function resolveLanding(ctx: Ctx, player: PlayerState, road: RoadDef, cell: Cell
       player.visits.push(visit);
       player.currentVisitId = visit.id;
       player.phase = 'miniPlace';
+      const exitName = ctx.index.locationByCode.get(locationCode)?.name ?? locationCode;
       ctx.log.push({
         kind: 'visit',
-        text: `${player.name}: сход ${road.code}/${cell.number} — обязательное дополнительное место`,
+        text: `${player.name}: сход ${road.code}/${cell.number} — ${exitName}`,
         playerId: player.id,
       });
       return;
@@ -210,6 +212,16 @@ function findPlayer(state: GameSession, playerId: string): PlayerState {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) throw new EngineError('NOT_FOUND', 'Игрок не найден');
   return player;
+}
+
+/** Разница ресурсов до и после шага — для карточки итога встречи. */
+function diffResources(before: PlayerState['resources'], after: PlayerState['resources']): ResourceDelta {
+  const delta: ResourceDelta = {};
+  for (const key of RESOURCE_KEYS) {
+    const change = after[key] - before[key];
+    if (change !== 0) delta[key] = change;
+  }
+  return delta;
 }
 
 function endTurnInternal(state: GameSession, ctx: Ctx): void {
@@ -313,10 +325,18 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
       } else if (player.deferredTask) {
         delete player.deferredTask;
         player.phase = 'awaitSphere';
+      } else if (player.pendingTask && player.pendingTask.state !== 'done') {
+        // Незавершённая карточка (в том числе карточка схода) важнее дороги:
+        // иначе следующий ход уводил путника дальше с открытым заданием.
+        player.phase = 'practice';
+      } else if (
+        player.currentVisitId &&
+        player.visits.some((v) => v.id === player.currentVisitId && !v.completed)
+      ) {
+        const open = player.visits.find((v) => v.id === player.currentVisitId);
+        player.phase = open?.kind === 'extra' ? 'miniPlace' : 'atLocation';
       } else if (player.traversal) {
         player.phase = 'road';
-      } else if (player.pendingTask && player.pendingTask.state !== 'done') {
-        player.phase = 'practice';
       } else if (mainVisits(player).length >= MAX_MAIN_VISITS && !player.finished) {
         // Третье посещение уже было: финал у Алхимика не теряется при передаче очереди.
         player.phase = 'alchemist';
@@ -328,6 +348,14 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
         player.phase = 'idle';
       }
 
+      // Масло за покинутую землю — первым делом в новую очередь, до бросков.
+      if (player.oilDue && player.phase !== 'mustSkip') {
+        player.phaseAfterOil = player.phase;
+        player.pendingOil = { ...player.oilDue, reason: 'main' };
+        delete player.oilDue;
+        player.phase = 'oil';
+      }
+
       ctx.log.push({ kind: 'turn', text: `Очередь: ${player.name} (круг ${draft.turn.round})` });
       break;
     }
@@ -337,6 +365,26 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
       if (player.pendingOil) throw new EngineError('WRONG_PHASE', 'Сначала выберите масло');
       if (player.activeEvent && !player.activeEvent.resolved) {
         throw new EngineError('UNRESOLVED_EVENT', 'Событие не закрыто — сначала разрешите его');
+      }
+      if (player.pendingTask && player.pendingTask.state !== 'done') {
+        const pendingVisit = player.currentVisitId
+          ? player.visits.find((v) => v.id === player.currentVisitId)
+          : undefined;
+        // Основную практику можно доделать в следующую очередь (S25), а сход
+        // обязан завершиться на той же клетке: иначе путь продолжается поверх
+        // открытого дополнительного задания.
+        if (pendingVisit?.kind === 'extra') {
+          throw new EngineError('WRONG_PHASE', 'Сначала завершите сход: выберите и выполните карточку дополнительного места');
+        }
+      }
+      const openVisit = player.currentVisitId
+        ? player.visits.find((v) => v.id === player.currentVisitId && !v.completed)
+        : undefined;
+      if (openVisit?.kind === 'extra') {
+        throw new EngineError(
+          'WRONG_PHASE',
+          'Сначала завершите сход: выберите и выполните карточку дополнительного места',
+        );
       }
       const blocking: PlayerState['phase'][] = ['awaitSphere', 'awaitTask', 'event', 'shortcut'];
       if (blocking.includes(player.phase) && !command.force) {
@@ -378,7 +426,13 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
       }
 
       const visitIndex = player.visits.findIndex((v) => v.id === player.currentVisitId);
-      if (visitIndex < 0) {
+      if (visitIndex >= 0) {
+        const open = player.visits[visitIndex]!;
+        if (open.kind === 'extra' && !open.completed) {
+          throw new EngineError('WRONG_PHASE', 'Сначала завершите сход: выберите карточку дополнительного места');
+        }
+      }
+      if (visitIndex < 0 || player.visits[visitIndex]!.completed) {
         const visit: VisitState = {
           id: nextVisitId(player),
           locationCode: player.locationCode,
@@ -451,15 +505,48 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
       if (!task) throw new EngineError('NOT_FOUND', 'Карточка не найдена в контенте');
 
       // Практика, полученная в эту же очередь, тратит действие; доделанная
-      // с прошлой очереди — нет (S25).
+      // с прошлой очереди — нет (S25). Сход действия не требует вовсе.
       const fresh = execution.receivedTurn === draft.turn.number;
-      if (fresh) {
+      const visitForAction = player.visits.find((visit) => visit.id === execution.visitId);
+      if (fresh && visitForAction?.kind !== 'extra') {
         requireAction(player, 'практика');
       }
 
       execution.state = 'done';
       execution.rewardKind = command.reward;
-      if (command.helpers) execution.helpers = command.helpers;
+
+      // Помощники: выбираются до выполнения, награду получают сразу после него.
+      if (command.helpers && command.helpers.length > 0) {
+        const limit = task.helperLimit ?? 0;
+        if (limit === 0) {
+          throw new EngineError('BAD_VALUE', 'В этой карточке нет награды помощнику');
+        }
+        const unique = [...new Set(command.helpers)].filter((id) => id !== player.id);
+        if (unique.length > limit) {
+          throw new EngineError('BAD_VALUE', `Карточка допускает не больше ${limit} помощников`);
+        }
+        for (const helperId of unique) {
+          const helper = findPlayer(draft, helperId);
+          execution.helpers.push(helperId);
+          if (helper.finished) {
+            ctx.log.push({
+              kind: 'note',
+              text: `${helper.name}: помощник — личный путь уже завершён, награда помощника не начисляется`,
+              playerId: helper.id,
+            });
+            continue;
+          }
+          const reward = task.helperReward ?? {};
+          if (!isEmptyDelta(reward)) {
+            applyToPlayer(ctx, helper, reward, `награда помощнику «${task.title}»`);
+          }
+          ctx.log.push({
+            kind: 'reward',
+            text: `${helper.name}: награда помощнику за «${task.title}» — ${formatDelta(reward)}`,
+            playerId: helper.id,
+          });
+        }
+      }
 
       if (command.reward === 'base') {
         if (task.reward) applyToPlayer(ctx, player, task.reward, `награда «${task.title}»`);
@@ -481,6 +568,7 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
         }
         if (supply > 0) draft.artifactSupply[artifactId] = supply - 1;
         player.artifacts.push({ id: `a-${player.id}-${player.artifacts.length + 1}`, artifactId, oneShot: false, active: true });
+        player.lastArtifact = { artifactId, source: 'карточка', at: command.at };
         ctx.log.push({
           kind: 'reward',
           text: `${player.name}: артефакт ${ctx.index.artifactById.get(artifactId)?.name ?? artifactId}${
@@ -498,10 +586,12 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
         ctx.log.push({ kind: 'note', text: `${player.name}: награда внесена вручную`, playerId: player.id });
       }
 
-      if (fresh) player.actionsLeft = (player.actionsLeft ?? 1) - 1;
-
       const visit = player.visits.find((v) => v.id === execution.visitId);
       if (visit) visit.completed = true;
+
+      // Сход — вынужденная остановка по пути: действие уже потрачено на
+      // перемещение, отдельного действия на карточку схода нет.
+      if (fresh && visit?.kind !== 'extra') player.actionsLeft = (player.actionsLeft ?? 1) - 1;
 
       if (visit?.kind === 'main') {
         const numbers = player.completedTaskNumbers[execution.locationCode] ?? [];
@@ -539,7 +629,12 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
         delete player.pendingTask;
         delete player.currentVisitId;
         player.phase = 'road';
-        ctx.log.push({ kind: 'visit', text: `${player.name}: дополнительное место завершено, возврат на клетку`, playerId: player.id });
+        const extraName = ctx.index.locationByCode.get(visit?.locationCode ?? '')?.name ?? visit?.locationCode ?? '';
+        ctx.log.push({
+          kind: 'visit',
+          text: `${player.name}: ${extraName} — дополнительное место завершено, возврат на клетку`,
+          playerId: player.id,
+        });
       }
       break;
     }
@@ -563,6 +658,12 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
         at: command.at,
       });
       delete player.pendingOil;
+      // Фазу меняем только для отложенного масла: масло третьего посещения
+      // выдаётся уже на финале у Алхимика, и его нельзя сбить на «в локации».
+      if (player.phaseAfterOil) {
+        player.phase = player.phaseAfterOil;
+        delete player.phaseAfterOil;
+      }
       ctx.log.push({ kind: 'oil', text: `${player.name}: масло «${command.oilName}»`, playerId: player.id });
       break;
     }
@@ -736,6 +837,7 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
 
       if (result.arrived) {
         const arrivedLocation = traversal.toCode;
+        const arrivedName = ctx.index.locationByCode.get(arrivedLocation)?.name ?? arrivedLocation;
         player.locationCode = arrivedLocation;
         delete player.traversal;
         if (firstMove) {
@@ -743,7 +845,7 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
           player.phase = 'atLocation';
           ctx.log.push({
             kind: 'note',
-            text: `${player.name}: вход в локацию первым перемещением — сфера и карточка в следующую свою очередь`,
+            text: `${player.name}: вход в локацию ${arrivedName} первым перемещением — сфера и карточка в следующую свою очередь`,
             playerId: player.id,
           });
         } else if ((player.newCardsThisTurn ?? 0) >= 1) {
@@ -752,14 +854,14 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
           player.phase = 'atLocation';
           ctx.log.push({
             kind: 'note',
-            text: `${player.name}: второе прибытие за очередь — новая сфера и карточка в следующую свою очередь`,
+            text: `${player.name}: второе прибытие за очередь — ${arrivedName}, новая сфера и карточка в следующую свою очередь`,
             playerId: player.id,
           });
         } else {
           player.phase = 'awaitSphere';
           ctx.log.push({
             kind: 'note',
-            text: `${player.name}: вход в локацию (сгорело шагов: ${result.extraSteps})`,
+            text: `${player.name}: вход в локацию ${arrivedName} (сгорело шагов: ${result.extraSteps})`,
             playerId: player.id,
           });
         }
@@ -812,6 +914,8 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
       if (!event) throw new EngineError('NOT_FOUND', 'Событие не найдено в контенте');
       const variant = event.variants.find((v) => v.key === command.variantKey);
       if (!variant) throw new EngineError('BAD_VALUE', 'Такого варианта нет в событии');
+
+      const resourcesBefore = { ...player.resources };
 
       active.variantKey = command.variantKey;
       if (command.guaranteed) {
@@ -881,6 +985,15 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
       active.resolved = true;
       if (!player.playedEventIds.includes(event.id)) player.playedEventIds.push(event.id);
       player.phase = 'road';
+      player.lastEventResult = {
+        eventId: event.id,
+        title: event.title,
+        optionLabel: variant.label,
+        ending: variant.ending,
+        dice: active.diceValue,
+        changes: diffResources(resourcesBefore, player.resources),
+        at: command.at,
+      };
       ctx.log.push({
         kind: 'event',
         text: `${player.name}: «${event.title}» — ${variant.label}`,
@@ -900,6 +1013,8 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
       if (options.length === 0) throw new EngineError('NOT_FOUND', 'У события нет разобранных вариантов');
       const option = options.find((item) => item.key === command.optionKey);
       if (!option) throw new EngineError('BAD_VALUE', 'Такого варианта нет в событии');
+
+      const resourcesBefore = { ...player.resources };
 
       // Порог не списывается: если его нет, ведущий всё равно может сыграть вариант
       // за столом — приложение предупредит, но не запретит.
@@ -952,6 +1067,7 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
           oneShot: artifact.oneShot,
           active: true,
         });
+        player.lastArtifact = { artifactId: artifact.id, source: 'вариант события', at: command.at };
         ctx.log.push({
           kind: 'reward',
           text: `${player.name}: артефакт «${artifact.name}»${supply > 0 ? '' : ' (словесная выдача, карточки в запасе нет)'}`,
@@ -964,11 +1080,33 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
       active.resolved = true;
       if (!player.playedEventIds.includes(event.id)) player.playedEventIds.push(event.id);
       player.phase = 'road';
+      player.lastEventResult = {
+        eventId: event.id,
+        title: event.title,
+        optionLabel: option.label,
+        ending: option.ending ?? event.variants[options.indexOf(option)]?.ending,
+        dice: active.diceValue,
+        outcome,
+        changes: diffResources(resourcesBefore, player.resources),
+        at: command.at,
+      };
       ctx.log.push({
         kind: 'event',
         text: `${player.name}: «${event.title}» — ${option.label} (${outcome})`,
         playerId: player.id,
       });
+      break;
+    }
+
+    case 'ACK_EVENT_RESULT': {
+      const player = activePlayer(draft);
+      delete player.lastEventResult;
+      break;
+    }
+
+    case 'ACK_ARTIFACT': {
+      const player = activePlayer(draft);
+      delete player.lastArtifact;
       break;
     }
 
@@ -1011,6 +1149,12 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
       requirePhase(player, 'atLocation');
       if (player.locationCode !== 'bazaar') {
         throw new EngineError('WRONG_PHASE', 'Услуги Базара доступны только на Базаре');
+      }
+      if (player.deferredTask) {
+        throw new EngineError(
+          'WRONG_PHASE',
+          'Сначала получите сферу и карточку Базара — обмены доступны после практики',
+        );
       }
       const rule = BAZAAR_SERVICES[command.service];
       if (!rule) throw new EngineError('NOT_FOUND', 'Неизвестная услуга Базара');
@@ -1095,6 +1239,7 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
         oneShot: artifact.oneShot,
         active: true,
       });
+      player.lastArtifact = { artifactId: artifact.id, source: 'покупка на Базаре', at: command.at };
       ctx.log.push({
         kind: 'reward',
         text: `${player.name}: артефакт «${artifact.name}»${supply <= 0 ? ' (словесная выдача)' : ''}`,

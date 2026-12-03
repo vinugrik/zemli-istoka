@@ -14,6 +14,7 @@ export type PlayerPhase =
   | 'awaitSphere' // нужен D9 сферы (или Ключ)
   | 'awaitTask' // нужен D20 карточки / D6 дополнительной карточки
   | 'practice' // карточка выдана, выполнение идёт
+  | 'oil' // отложенный выбор масла в начале своей очереди
   | 'atLocation' // в локации, может выйти на дорогу
   | 'road' // на дороге
   | 'event' // разыгрывается встреча
@@ -85,6 +86,19 @@ export interface VisitState {
   hintUsed?: boolean;
 }
 
+/** Итог только что разрешённой встречи: показывается ведущему до следующего шага. */
+export interface EventResultState {
+  eventId: string;
+  title: string;
+  optionLabel: string;
+  /** Текст исхода для чтения вслух, если он есть в каталоге. */
+  ending?: string;
+  dice?: number;
+  outcome?: string;
+  changes: ResourceDelta;
+  at: string;
+}
+
 export interface TaskExecutionState {
   id: string;
   taskId: string;
@@ -147,6 +161,14 @@ export interface PlayerState {
   traversal?: TraversalState;
   pendingRoad?: PendingRoad;
   pendingTask?: TaskExecutionState;
+  /** Масло за покинутую землю выбирается в начале следующей своей очереди (Q…). */
+  oilDue?: { locationCode: string; sphere: number; visitId: string };
+  /** Куда вернуться после выбора отложенного масла. */
+  phaseAfterOil?: PlayerPhase;
+  /** Итог последней встречи, пока ведущий его не закрыл. */
+  lastEventResult?: EventResultState;
+  /** Только что полученный артефакт: показывается до следующего действия. */
+  lastArtifact?: { artifactId: string; source: string; at: string };
   /** Посещение, к которому сейчас привязана выдача сферы и карточки. */
   currentVisitId?: string;
   /** Отложенная выдача D9/D20 после быстрого прибытия (S25). */
@@ -234,6 +256,8 @@ export type Command =
   | { type: 'MEDALLION_USE'; at: string }
   | { type: 'ADJUST_RESOURCES'; playerId: string; deltas: ResourceDelta; reason: string; at: string }
   | { type: 'SET_NOTES'; playerId: string; note: string; at: string }
+  | { type: 'ACK_EVENT_RESULT'; at: string }
+  | { type: 'ACK_ARTIFACT'; at: string }
   | { type: 'SET_ORDER'; playerIds: string[]; at: string };
 
 export interface LogEntry {

@@ -124,6 +124,8 @@ export interface EventOptionDef {
   label: string;
   /** Фрагмент нормативного текста, из которого разобраны числа. */
   sourceText: string;
+  /** Текст развязки, если он выделен в каталоге отдельно. */
+  ending?: string;
   /** Порог: не меньше указанного, не списывается. */
   requires?: ResourceDelta;
   /** Полная добровольная цена, списывается при выборе. */
@@ -205,6 +207,10 @@ export interface TaskDef {
   star: boolean;
   starText?: string;
   helperText?: string;
+  /** Разобранная награда помощнику по тексту карточки. */
+  helperReward?: ResourceDelta;
+  /** Сколько помощников допускает карточка; 0 или отсутствует — награда не предусмотрена. */
+  helperLimit?: number;
   /** Методические указания ведущему; часть из них имеет статус DRAFT. */
   gmBlocks: Block[];
   /** Признак того, что блок ведущему содержит непроверенный редакционный текст. */
@@ -276,6 +282,21 @@ export interface RuleSection {
   status: ContentStatus;
 }
 
+/** Сценарий ведущего: вступительное слово и первое общее задание. */
+export interface ScenarioSection {
+  id: string;
+  title: string;
+  kind: 'speech' | 'task';
+  /** Дословный текст для чтения вслух. */
+  text: string;
+  /** Указание ведущей, если оно есть в каталоге. */
+  gmNote?: string;
+  /** Начисление за задание, дословно. */
+  award?: string;
+  status: ContentStatus;
+  source?: string;
+}
+
 export interface ContentMeta {  version: string;
   generatedAt: string;
   counts: Record<string, number>;
@@ -296,6 +317,8 @@ export interface ContentBundle {
   resources: ResourceDef[];
   /** Правила и последовательность из каталога 12 и вступлений каталога. */
   rules?: RuleSection[];
+  /** Вступление и первое общее задание. */
+  scenario?: ScenarioSection[];
 }
 
 /** Пометка «этот текст не утверждён» — выводится в интерфейсе рядом с текстом. */

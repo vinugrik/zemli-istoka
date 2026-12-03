@@ -90,7 +90,9 @@ export function App() {
             <TurnScreen session={session} index={app.index} />
           ))}
         {app.tab === 'players' && <PlayersScreen session={session} index={app.index} />}
-        {app.tab === 'catalog' && <CatalogScreen index={app.index} />}
+        {app.tab === 'catalog' && (
+          <CatalogScreen key={app.catalogNonce} index={app.index} initial={app.catalogTarget} />
+        )}
         {app.tab === 'history' && <HistoryScreen session={session} history={app.history} />}
         {app.tab === 'settings' && <SettingsScreen session={session} index={app.index} />}
       </main>

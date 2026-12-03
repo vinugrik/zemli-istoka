@@ -5,6 +5,7 @@
  * (в том числе синтетическим), не подтягивая сгенерированные JSON-файлы.
  */
 
+import { parseHelperRule } from './helper';
 import type {
   ArtifactDef,
   ContentBundle,
@@ -12,8 +13,10 @@ import type {
   LocationDef,
   MeditationDef,
   OilSetDef,
+  ResourceDef,
   RoadDef,
   RuleSection,
+  ScenarioSection,
   ShortcutDef,
   SphereDef,
   TaskDef,
@@ -30,6 +33,8 @@ export interface ContentIndex {
   values: ValueDef[];
   oilSets: OilSetDef[];
   tasks: TaskDef[];
+  /** Ресурсы с пояснениями — для вводного экрана. */
+  resources: ResourceDef[];
   /** Ключ «код локации#номер» → карточка. */
   taskByNumber: Map<string, TaskDef>;
   /** Ключ «код локации#сфера» → подборка масел. */
@@ -39,6 +44,8 @@ export interface ContentIndex {
   meditations: MeditationDef[];
   /** Нормативные разделы правил из каталога. */
   rules: RuleSection[];
+  /** Сценарий ведущего: вступление и ПО-53. */
+  scenario: ScenarioSection[];
 }
 
 export function taskKey(locationCode: string, number: number): string {
@@ -59,12 +66,17 @@ export function buildIndex(bundle: ContentBundle): ContentIndex {
     spheres: bundle.spheres,
     values: bundle.values,
     oilSets: bundle.oilSets,
-    tasks: bundle.tasks,
+    tasks: bundle.tasks.map((task) => {
+      const rule = parseHelperRule(task.helperText);
+      return rule.limit > 0 ? { ...task, helperReward: rule.reward, helperLimit: rule.limit } : task;
+    }),
+    resources: bundle.resources,
     taskByNumber: new Map(),
     oilSetByLocationSphere: new Map(),
     tasksByLocation: new Map(),
     meditations: bundle.meditations,
     rules: bundle.rules ?? [],
+    scenario: bundle.scenario ?? [],
   };
 
   for (const road of bundle.roads) index.roadByCode.set(road.code, road);
@@ -72,7 +84,7 @@ export function buildIndex(bundle: ContentBundle): ContentIndex {
   for (const shortcut of bundle.shortcuts) index.shortcutById.set(shortcut.id, shortcut);
   for (const location of bundle.locations) index.locationByCode.set(location.code, location);
   for (const artifact of bundle.artifacts) index.artifactById.set(artifact.id, artifact);
-  for (const task of bundle.tasks) {
+  for (const task of index.tasks) {
     index.taskByNumber.set(taskKey(task.locationCode, task.number), task);
     const list = index.tasksByLocation.get(task.locationCode) ?? [];
     list.push(task);

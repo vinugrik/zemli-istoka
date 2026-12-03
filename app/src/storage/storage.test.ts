@@ -39,6 +39,9 @@ describe('сохранение партии', () => {
     const loaded = await loadSession(row.id);
     expect(loaded?.state.players).toHaveLength(5);
     expect(loaded?.contentVersion).toBe(row.contentVersion);
+    // Знакомство проведено до ввода имён: каждому по одной Связи.
+    expect(loaded?.state.players.every((player) => player.resources.connections === 1)).toBe(true);
+    expect(loaded?.state.players.every((player) => player.introConnectionAwarded)).toBe(true);
   });
 
   it('действие пишется вместе с записью истории', async () => {

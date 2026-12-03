@@ -339,8 +339,31 @@ describe('создание партии', () => {
     expect(state.players).toHaveLength(5);
     expect(state.players[0]?.name).toBe('Аня');
     expect(state.players[0]?.resources.energy).toBe(0);
+    expect(state.players[0]?.resources.connections).toBe(0);
+    expect(state.players[0]?.introConnectionAwarded).toBe(false);
     expect(state.status).toBe('setup');
     expect(state.dice).toHaveLength(0);
+  });
+
+  it('знакомство при создании партии даёт каждому одну Связь', () => {
+    const index = fixture();
+    const state = createSession({
+      id: 'intro',
+      playerNames: ['Аня', 'Боря', 'Вера', 'Гоша', 'Даша'],
+      at: AT,
+      contentVersion: 'test',
+      artifacts: ARTIFACTS,
+      introAwarded: true,
+    });
+
+    for (const player of state.players) {
+      expect(player.introConnectionAwarded, player.name).toBe(true);
+      expect(player.resources.connections, player.name).toBe(1);
+    }
+    // Повторно начислять нельзя.
+    expect(() =>
+      applyCommand(state, { type: 'AWARD_INTRO', playerId: 'p1', at: AT }, index),
+    ).toThrowError(/уже начислена/);
   });
 });
 
@@ -474,8 +497,11 @@ describe('дорога и оплата', () => {
     expect(passed.players[0]?.traversal?.offset).toBe(3);
 
     // Следующая очередь: шаг на 4 — вход в землю, а не клетка N+1.
+    expect(passed.players[0]?.oilDue).toBeDefined();
     const nextTurn = run(passed, { type: 'START_TURN', playerId: 'p1', at: AT }, index);
-    const entered = run(nextTurn, { type: 'MOVE', dice: [1], at: AT }, index);
+    expect(nextTurn.players[0]?.phase).toBe('oil');
+    const oiled = run(nextTurn, { type: 'SET_OIL', oilName: 'Масло 3', at: AT }, index);
+    const entered = run(oiled, { type: 'MOVE', dice: [1], at: AT }, index);
     expect(entered.players[0]?.locationCode).toBe('bridge');
     expect(entered.players[0]?.traversal).toBeUndefined();
     // Второе перемещение перехода — карточка новой земли в эту же очередь.
@@ -510,7 +536,7 @@ describe('дорога и оплата', () => {
     // 2 + 2 = 4 = N + 1: вход первым перемещением.
     next = run(next, { type: 'MOVE', dice: [2], at: AT }, index);
     expect(next.players[0]?.locationCode).toBe('bridge');
-    expect(next.players[0]?.pendingOil).toBeDefined();
+    expect(next.players[0]?.oilDue).toBeDefined();
     expect(next.players[0]?.deferredTask).toBeDefined();
     expect(next.players[0]?.phase).toBe('atLocation');
   });
@@ -527,13 +553,19 @@ describe('масло', () => {
     next = run(next, { type: 'MOVE', dice: [1], at: AT }, index);
 
     const player = next.players[0]!;
-    expect(player.pendingOil?.locationCode).toBe('forest');
-    expect(player.pendingOil?.sphere).toBe(1);
+    // Масло не выбирается сразу после выхода: оно отложено до начала очереди.
+    expect(player.oilDue?.locationCode).toBe('forest');
+    expect(player.oilDue?.sphere).toBe(1);
+    expect(player.pendingOil).toBeUndefined();
 
-    expect(() => applyCommand(next, { type: 'END_TURN', at: AT }, index)).toThrowError(/масло/i);
-    expect(() => applyCommand(next, { type: 'SET_OIL', oilName: 'Нет такого', at: AT }, index)).toThrowError(/подборке/);
+    const ended = run(next, { type: 'END_TURN', at: AT }, index);
+    const started = run(ended, { type: 'START_TURN', playerId: 'p1', at: AT }, index);
+    expect(started.players[0]?.phase).toBe('oil');
+    expect(started.players[0]?.pendingOil?.locationCode).toBe('forest');
 
-    const withOil = run(next, { type: 'SET_OIL', oilName: 'Масло 3', at: AT }, index);
+    expect(() => applyCommand(started, { type: 'SET_OIL', oilName: 'Нет такого', at: AT }, index)).toThrowError(/подборке/);
+
+    const withOil = run(started, { type: 'SET_OIL', oilName: 'Масло 3', at: AT }, index);
     expect(withOil.players[0]?.oils).toHaveLength(1);
     expect(withOil.players[0]?.oils[0]?.oilName).toBe('Масло 3');
     expect(withOil.players[0]?.pendingOil).toBeUndefined();
@@ -827,8 +859,9 @@ describe('артефакты с однозначным эффектом', () => 
     expect(moved.players[0]?.traversal?.compassUsed).toBe(true);
 
     const nextTurn = run(moved, { type: 'START_TURN', playerId: 'p1', at: AT }, index);
+    const oiled = run(nextTurn, { type: 'SET_OIL', oilName: 'Масло 3', at: AT }, index);
     expect(() =>
-      applyCommand(nextTurn, { type: 'MOVE', dice: [1], compassAdjustment: 2, at: AT }, index),
+      applyCommand(oiled, { type: 'MOVE', dice: [1], compassAdjustment: 2, at: AT }, index),
     ).toThrowError(/уже применён/);
   });
 
@@ -1353,12 +1386,13 @@ describe('Медальон второго дыхания', () => {
     next = run(next, { type: 'CHOOSE_ROAD', value: 1, at: AT }, index);
     next = run(next, { type: 'PAY_TRAVEL', transport: 'walk', at: AT }, index);
     next = run(next, { type: 'MOVE', dice: [1], at: AT }, index);
-    // Первое движение создаёт выбор масла — закрываем его перед передачей очереди.
-    next = run(next, { type: 'SET_OIL', oilName: 'Масло 1', at: AT }, index);
+    // Первое движение откладывает масло до начала следующей очереди.
+    expect(next.players[0]?.oilDue).toBeDefined();
 
     // Следующая очередь: игрок уже начал карточку в этой очереди.
     let turn = run(next, { type: 'END_TURN', at: AT }, index);
     turn = run(turn, { type: 'START_TURN', playerId: 'p1', at: AT }, index);
+    turn = run(turn, { type: 'SET_OIL', oilName: 'Масло 3', at: AT }, index);
     const player = turn.players[0]!;
     player.newCardsThisTurn = 1;
 

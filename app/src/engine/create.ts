@@ -15,14 +15,18 @@ export interface CreateSessionOptions {
   contentVersion: string;
   artifacts: ArtifactDef[];
   rulesRevision?: string;
+  /** Знакомство уже проведено: каждому +1 Связь и отметка, что повторно не начислять. */
+  introAwarded?: boolean;
 }
 
-export function createPlayer(id: string, name: string): PlayerState {
+export function createPlayer(id: string, name: string, introAwarded = false): PlayerState {
+  const resources = zeroResources();
+  if (introAwarded) resources.connections = 1;
   return {
     id,
     name,
-    resources: zeroResources(),
-    introConnectionAwarded: false,
+    resources,
+    introConnectionAwarded: introAwarded,
     startRolls: {},
     phase: 'idle',
     startLocationDone: false,
@@ -37,7 +41,9 @@ export function createPlayer(id: string, name: string): PlayerState {
 
 export function createSession(options: CreateSessionOptions): GameSession {
   const { id, playerNames, at, contentVersion, artifacts } = options;
-  const players = playerNames.map((name, index) => createPlayer(`p${index + 1}`, name || `Игрок ${index + 1}`));
+  const players = playerNames.map((name, index) =>
+    createPlayer(`p${index + 1}`, name || `Игрок ${index + 1}`, options.introAwarded ?? false),
+  );
 
   const artifactSupply: Record<string, number> = {};
   for (const artifact of artifacts) artifactSupply[artifact.id] = 1;

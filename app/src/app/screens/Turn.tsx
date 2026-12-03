@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ContentIndex } from '../../content';
+import { taskKey, type ContentIndex } from '../../content';
 import { isDraftStatus } from '../../content/schema';
 import type { EventOptionDef, ResourceDelta, ResourceKey } from '../../content/schema';
-import { RESOURCE_KEYS, RESOURCE_LABELS } from '../../engine/resources';
+import { RESOURCE_KEYS, RESOURCE_LABELS, formatDelta } from '../../engine/resources';
 import {
   activePlayer as getActivePlayer,
   describeSituation,
@@ -368,11 +368,34 @@ function EventPanel({ session, player, index }: { session: GameSession; player: 
   );
 }
 
-function PracticePanel({ player, index, onStar }: { player: PlayerState; index: ContentIndex; onStar: () => void }) {
+function PracticePanel({
+  player,
+  index,
+  session,
+  onStar,
+}: {
+  player: PlayerState;
+  index: ContentIndex;
+  session: GameSession;
+  onStar: () => void;
+}) {
   const task = taskFor(player, index);
+  const [helpers, setHelpers] = useState<string[]>([]);
   if (!task) return <Banner kind="warn">Карточка не найдена в контенте.</Banner>;
 
   const isGroup = task.format === 'group';
+  const helperLimit = task.helperLimit ?? 0;
+  const candidates = session.players.filter((item) => item.id !== player.id);
+  const toggleHelper = (id: string) => {
+    setHelpers((current) => {
+      if (current.includes(id)) return current.filter((item) => item !== id);
+      if (current.length >= helperLimit) return current;
+      return [...current, id];
+    });
+  };
+  const meditation = index.meditations.find(
+    (item) => item.locationCode === task.locationCode && item.taskNumber === task.number,
+  );
   return (
     <Card title="Практика">
       <div className="card__head">
@@ -389,12 +412,66 @@ function PracticePanel({ player, index, onStar }: { player: PlayerState; index: 
       <div className="stack">
         <Blocks blocks={task.playerBlocks} />
 
+        {helperLimit > 0 && (
+          <div className="card card--flat">
+            <div className="card__title">Помощники</div>
+            <div className="tiny muted">{task.helperText}</div>
+            <div className="stack" style={{ marginTop: 8 }}>
+              {candidates.map((candidate) => (
+                <label key={candidate.id} className="inline">
+                  <input
+                    type="checkbox"
+                    checked={helpers.includes(candidate.id)}
+                    disabled={!helpers.includes(candidate.id) && helpers.length >= helperLimit}
+                    onChange={() => toggleHelper(candidate.id)}
+                  />
+                  <span className="small">
+                    {candidate.name}
+                    {candidate.finished ? ' · завершил путь' : ''}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <div className="tiny muted" style={{ marginTop: 6 }}>
+              Отмечено {helpers.length} из {helperLimit}. Завершивший путь может помогать, но награду помощника не
+              получает.
+            </div>
+          </div>
+        )}
+
         {task.rewardText && (
           <div className="card card--flat">
             <div className="card__title">Награда</div>
             <div>{task.rewardText}</div>
             {task.star && <div className="tiny muted" style={{ marginTop: 6 }}>{task.starText ?? ''}</div>}
           </div>
+        )}
+
+        {meditation && (
+          <details className="card card--flat">
+            <summary style={{ cursor: 'pointer' }}>Медитация · QR для телефона</summary>
+            <div style={{ marginTop: 10 }}>
+              <div className="small">{meditation.title}</div>
+              {meditation.url && (
+                <div className="tiny muted" style={{ wordBreak: 'break-all' }}>
+                  {meditation.url}
+                </div>
+              )}
+              <img
+                src={`qr/qr-${meditation.id}.png`}
+                alt={`QR медитации «${meditation.title}»`}
+                style={{ width: '100%', maxWidth: 260, marginTop: 10, borderRadius: 8 }}
+              />
+              <div className="tiny muted">
+                Наведите камеру телефона. Звук — на телефоне участника; пульт остаётся офлайн.
+              </div>
+              {meditation.blocks && meditation.blocks.length > 0 && (
+                <div style={{ marginTop: 10 }}>
+                  <Blocks blocks={meditation.blocks} />
+                </div>
+              )}
+            </div>
+          </details>
         )}
 
         {task.gmBlocks.length > 0 && (
@@ -410,16 +487,16 @@ function PracticePanel({ player, index, onStar }: { player: PlayerState; index: 
 
         <div className="btn-row">
           {task.reward && (
-            <BigButton variant="primary" onClick={() => store.run({ type: 'COMPLETE_TASK', reward: 'base', at: now() })}>
+            <BigButton variant="primary" onClick={() => store.run({ type: 'COMPLETE_TASK', reward: 'base', helpers, at: now() })}>
               Выполнено · начислить {task.rewardText ?? 'награду'}
             </BigButton>
           )}
           {!task.reward && (
-            <BigButton variant="primary" onClick={() => store.run({ type: 'COMPLETE_TASK', reward: 'manual', at: now() })}>
+            <BigButton variant="primary" onClick={() => store.run({ type: 'COMPLETE_TASK', reward: 'manual', helpers, at: now() })}>
               Выполнено · награду внесу вручную
             </BigButton>
           )}
-          <BigButton variant="ghost" onClick={() => store.run({ type: 'COMPLETE_TASK', reward: 'manual', at: now() })}>
+          <BigButton variant="ghost" onClick={() => store.run({ type: 'COMPLETE_TASK', reward: 'manual', helpers, at: now() })}>
             Выполнено без начисления (проверить вручную)
           </BigButton>
           {task.star && (
@@ -520,6 +597,21 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
   const elapsedText = `${Math.floor(elapsedMinutes / 60)} ч ${elapsedMinutes % 60} мин`;
 
   const hintVisit = player?.visits.find((visit) => visit.id === player.currentVisitId);
+  const miniPlaceName = hintVisit ? index.locationByCode.get(hintVisit.locationCode)?.name : undefined;
+
+  // Что показывать в шапке: земля, сфера и карточка текущего посещения.
+  const openVisit = player
+    ? player.visits.find((visit) => visit.id === player.currentVisitId) ??
+      [...player.visits].reverse().find((visit) => visit.locationCode === player.locationCode)
+    : undefined;
+  const sphereChip = openVisit?.sphere
+    ? index.spheres.find((item) => item.number === openVisit.sphere)
+    : undefined;
+  const cardChip = player?.pendingTask
+    ? index.taskByNumber.get(taskKey(player.pendingTask.locationCode, player.pendingTask.number))
+    : openVisit?.taskId
+      ? index.tasks.find((item) => item.id === openVisit.taskId)
+      : undefined;
   const hintInVisit = !!player && !!hintVisit && ['awaitTask', 'practice', 'miniPlace'].includes(player.phase);
   const hintInRoad = !!player?.traversal && !!player && ['road', 'event', 'shortcut'].includes(player.phase);
   const hintAvailable = hintInVisit ? !hintVisit?.hintUsed : hintInRoad ? !player?.traversal?.hintUsed : false;
@@ -553,6 +645,50 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
 
         {player && <ResourceChips resources={player.resources} />}
 
+        {player && (player.locationCode || player.pendingTask) && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+            {player.locationCode && (
+              <button
+                type="button"
+                className="tag"
+                onClick={() => store.openCatalog({ section: 'locations', locationCode: player.locationCode })}
+              >
+                {index.locationByCode.get(player.locationCode)?.name ?? player.locationCode}
+              </button>
+            )}
+            {sphereChip && (
+              <button
+                type="button"
+                className="tag"
+                onClick={() =>
+                  store.openCatalog({
+                    section: 'oils',
+                    locationCode: player.locationCode,
+                    sphere: sphereChip.number,
+                  })
+                }
+              >
+                сфера {sphereChip.number} «{sphereChip.name}»
+              </button>
+            )}
+            {cardChip && (
+              <button
+                type="button"
+                className="tag"
+                onClick={() =>
+                  store.openCatalog({
+                    section: 'tasks',
+                    locationCode: cardChip.locationCode,
+                    itemId: cardChip.id,
+                  })
+                }
+              >
+                карточка {cardChip.number} «{cardChip.title}»
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="sep" />
 
         <div>
@@ -581,12 +717,69 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
         </BigButton>
       )}
 
+      {player?.lastEventResult && (
+        <Card title="Итог встречи">
+          <div className="small">
+            <strong>{player.lastEventResult.title}</strong>
+          </div>
+          <div className="tiny muted">
+            {player.lastEventResult.optionLabel}
+            {player.lastEventResult.dice ? ` · D6 = ${player.lastEventResult.dice}` : ''}
+            {player.lastEventResult.outcome ? ` — ${player.lastEventResult.outcome}` : ''}
+          </div>
+          {player.lastEventResult.ending && (
+            <div className="blocks" style={{ marginTop: 10 }}>
+              <p>{player.lastEventResult.ending}</p>
+            </div>
+          )}
+          <div className="small" style={{ marginTop: 10 }}>
+            Изменилось:{' '}
+            {formatDelta(player.lastEventResult.changes) || 'ресурсы не изменились'}
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <BigButton variant="primary" onClick={() => void store.run({ type: 'ACK_EVENT_RESULT', at: now() })}>
+              Дальше
+            </BigButton>
+          </div>
+        </Card>
+      )}
+
+      {player?.lastArtifact &&
+        (() => {
+          const artifact = index.artifactById.get(player.lastArtifact!.artifactId);
+          if (!artifact) return null;
+          return (
+            <Card title="Новый артефакт">
+              <div className="card__name">{artifact.name}</div>
+              <div className="tiny muted">{player.lastArtifact!.source}</div>
+              {artifact.blocks.length > 0 && (
+                <div className="blocks" style={{ marginTop: 10 }}>
+                  <Blocks blocks={artifact.blocks} />
+                </div>
+              )}
+              {artifact.effectBlocks.length > 0 && (
+                <div style={{ marginTop: 10 }}>
+                  <div className="card__title">Эффект</div>
+                  <Blocks blocks={artifact.effectBlocks} />
+                </div>
+              )}
+              <div style={{ marginTop: 10 }}>
+                <BigButton variant="primary" onClick={() => void store.run({ type: 'ACK_ARTIFACT', at: now() })}>
+                  Понятно
+                </BigButton>
+              </div>
+            </Card>
+          );
+        })()}
+
       {player?.phase === 'awaitStartLocation' && (
         <Card title="Стартовая земля · D6">
           <DiceGrid sides={6} onPick={(value) => store.run({ type: 'SET_START_LOCATION', value, at: now() })} />
           <div className="tiny muted" style={{ marginTop: 8 }}>
-            1 Лес · 2 Мост · 3 Заводь · 4 Фруктовый сад · 5 Поселение · 6 Террасы. Базар в стартовом броске не
-            участвует.
+            {['forest', 'bridge', 'bay', 'fruit', 'village', 'flower']
+              .map((code, position) => `${position + 1} — ${index.locationByCode.get(code)?.name ?? code}`)
+              .join(' · ')}
+            . Базар в стартовом броске не участвует.
           </div>
         </Card>
       )}
@@ -617,7 +810,9 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
         </Card>
       )}
 
-      {player?.phase === 'practice' && <PracticePanel player={player} index={index} onStar={() => setSheet('star')} />}
+      {player?.phase === 'practice' && (
+        <PracticePanel player={player} index={index} session={session} onStar={() => setSheet('star')} />
+      )}
 
       {player?.phase === 'atLocation' && !player.pendingRoad && (
         <Card title="Дорога · выбор направления">
@@ -649,7 +844,7 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
         </Card>
       )}
 
-      {player && player.locationCode === 'bazaar' && player.phase === 'atLocation' && !player.pendingRoad && (
+      {player && player.locationCode === 'bazaar' && player.phase === 'atLocation' && !player.pendingRoad && !player.deferredTask && (
         <BazaarPanel player={player} onBuy={() => setSheet('buy')} />
       )}
 
@@ -780,7 +975,7 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
       {player?.phase === 'event' && <EventPanel session={session} player={player} index={index} />}
 
       {player?.phase === 'miniPlace' && (
-        <Card title="Обязательный сход · D6">
+        <Card title={`Сход: ${miniPlaceName ?? 'обязательное место'} · D6`}>
           <DiceGrid sides={6} onPick={(value) => store.run({ type: 'DRAW_TASK', value, at: now() })} />
           <div className="tiny muted" style={{ marginTop: 8 }}>
             Сфера необязательна, основное посещение и обычное масло не начисляются. После выполнения — возврат на

@@ -11,6 +11,7 @@ import { SettingsScreen } from './screens/Settings';
 import { PlayersScreen } from './screens/Players';
 import { HistoryScreen } from './screens/History';
 import { FinishedScreen, JourneySummary } from './screens/Journey';
+import { IntroScreen } from './screens/Intro';
 
 const AT = '2026-12-01T10:00:00.000Z';
 
@@ -62,6 +63,16 @@ describe('интерфейс рендерится без падений', () => 
     expect(html).toContain('Все места');
     expect(html).toContain('Дороги');
     expect(html).toContain('Древний лес');
+  });
+
+  it('вводный экран показывает слово ведущего, порядок игры и ПО-53', () => {
+    const html = renderToString(<IntroScreen index={index} onNext={() => undefined} />);
+    expect(html).toContain('Путник без звания');
+    expect(html).toContain('Путевой свиток');
+    expect(html).toContain('Добро пожаловать');
+    expect(html).toContain('Дальше: имена путников');
+    expect(html).toContain('Древний лес');
+    expect(html).toContain('Связи');
   });
 
   it('путники, история и настройки рендерятся', () => {

@@ -28,8 +28,9 @@ async function loadParts(): Promise<{
   values: ContentBundle['values'];
   meditations: ContentBundle['meditations'];
   resources: ContentBundle['resources'];
+  scenario: ContentBundle['scenario'];
 }> {
-  const [locations, spheres, roads, events, shortcuts, tasks, oilSets, artifacts, values, meditations, resources] =
+  const [locations, spheres, roads, events, shortcuts, tasks, oilSets, artifacts, values, meditations, resources, scenario] =
     await Promise.all([
       import('./data/locations.json'),
       import('./data/spheres.json'),
@@ -42,6 +43,7 @@ async function loadParts(): Promise<{
       import('./data/values.json'),
       import('./data/meditations.json'),
       import('./data/resources.json'),
+      import('./data/scenario.json'),
     ]);
 
   return {
@@ -56,6 +58,7 @@ async function loadParts(): Promise<{
     values: values.default as unknown as ContentBundle['values'],
     meditations: meditations.default as unknown as ContentBundle['meditations'],
     resources: resources.default as unknown as ContentBundle['resources'],
+    scenario: scenario.default as unknown as ContentBundle['scenario'],
   };
 }
 
@@ -64,7 +67,6 @@ export async function loadContentBundle(): Promise<ContentBundle> {
   const parts = await loadParts();
   return { meta, ...parts, rules: await loadRules() };
 }
-
 async function loadRules(): Promise<ContentBundle['rules']> {
   try {
     const module = await import('./data/rules.json');
@@ -89,6 +91,7 @@ export function emptyBundle(): ContentBundle {
     meditations: [],
     resources: [],
     rules: [],
+    scenario: [],
   };
 }
 

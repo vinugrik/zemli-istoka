@@ -41,8 +41,8 @@ export function SetupScreen({ session }: { session: GameSession }) {
     <Screen>
       <Card title="Подготовка">
         <div className="small">
-          «Путник без звания»: знакомство даёт каждому <strong>1 Связь</strong> один раз. Затем для каждого
-          отдельно бросается D6 на Энергию, Деньги и Время. Знания начинаются с нуля.
+          «Путник без звания» уже проведён: при вводе имён каждому начислена <strong>1 Связь</strong>. Теперь для
+          каждого отдельно бросается D6 на Энергию, Деньги и Время. Знания начинаются с нуля.
         </div>
       </Card>
 
@@ -54,14 +54,17 @@ export function SetupScreen({ session }: { session: GameSession }) {
             <div className="stack">
               <div className="inline">
                 <span className="grow small">Знакомство</span>
-                <BigButton
-                  small
-                  variant={player.introConnectionAwarded ? 'ghost' : 'primary'}
-                  disabled={player.introConnectionAwarded}
-                  onClick={() => void store.run({ type: 'AWARD_INTRO', playerId: player.id, at: now() })}
-                >
-                  {player.introConnectionAwarded ? 'пройдено · Связь +1' : 'Провели · Связь +1'}
-                </BigButton>
+                {player.introConnectionAwarded ? (
+                  <span className="tag">✓ пройдено · Связь +1</span>
+                ) : (
+                  <BigButton
+                    small
+                    variant="primary"
+                    onClick={() => void store.run({ type: 'AWARD_INTRO', playerId: player.id, at: now() })}
+                  >
+                    Провели · Связь +1
+                  </BigButton>
+                )}
               </div>
 
               {done ? (

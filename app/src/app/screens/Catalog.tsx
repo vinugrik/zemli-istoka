@@ -41,11 +41,17 @@ function Detail({ title, subtitle, blocks, onBack, extra }: {
   );
 }
 
-export function CatalogScreen({ index }: { index: ContentIndex }) {
-  const [section, setSection] = useState<Section>('locations');
-  const [locationCode, setLocationCode] = useState<string | null>(null);
-  const [sphere, setSphere] = useState<number | null>(null);
-  const [itemId, setItemId] = useState<string | null>(null);
+export function CatalogScreen({
+  index,
+  initial,
+}: {
+  index: ContentIndex;
+  initial?: { section: Section; locationCode?: string; sphere?: number; itemId?: string };
+}) {
+  const [section, setSection] = useState<Section>(initial?.section ?? 'locations');
+  const [locationCode, setLocationCode] = useState<string | null>(initial?.locationCode ?? null);
+  const [sphere, setSphere] = useState<number | null>(initial?.sphere ?? null);
+  const [itemId, setItemId] = useState<string | null>(initial?.itemId ?? null);
   const [query, setQuery] = useState('');
 
   const reset = () => {

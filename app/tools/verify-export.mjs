@@ -33,6 +33,7 @@ page.on('pageerror', (error) => errors.push(String(error)));
 try {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.getByText('Новая партия', { exact: true }).click();
+  await page.getByText('Дальше: имена путников').click();
   await page.getByText('Создать партию', { exact: true }).click();
 
   // Экран подготовки: сразу переходим в «Ещё».

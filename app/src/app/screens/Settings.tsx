@@ -229,7 +229,7 @@ export function SettingsScreen({ session, index }: { session: GameSession; index
         )}
       </Card>
 
-      <div className="tiny muted center">Пульт ведущего · версия 0.19.2 · работает офлайн</div>
+      <div className="tiny muted center">Пульт ведущего · версия 0.21.0 · работает офлайн</div>
     </Screen>
   );
 }

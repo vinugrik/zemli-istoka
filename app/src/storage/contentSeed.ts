@@ -22,6 +22,7 @@ const PARTS = [
   'meditations',
   'resources',
   'rules',
+  'scenario',
 ] as const;
 
 type PartKey = (typeof PARTS)[number];
@@ -40,6 +41,7 @@ function partsOf(bundle: ContentBundle): Record<PartKey, unknown[]> {
     meditations: bundle.meditations,
     resources: bundle.resources,
     rules: bundle.rules ?? [],
+    scenario: bundle.scenario ?? [],
   };
 }
 
@@ -83,6 +85,7 @@ export async function loadContent(): Promise<{ bundle: ContentBundle; index: Con
     meditations: pick('meditations'),
     resources: pick('resources'),
     rules: pick('rules'),
+    scenario: pick('scenario'),
   };
 
   return { bundle, index: buildIndex(bundle) };

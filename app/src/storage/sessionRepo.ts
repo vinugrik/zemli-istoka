@@ -51,6 +51,9 @@ export async function createNewSession(playerNames: string[], now = new Date().t
     contentVersion: CONTENT_VERSION,
     artifacts,
     rulesRevision: RULES_REVISION,
+    // Знакомство и «Путник без звания» проводятся до ввода имён:
+    // к моменту создания партии каждому уже положена стартовая Связь.
+    introAwarded: true,
   });
   const row: SessionRow = {
     id: state.id,

@@ -110,13 +110,40 @@ function PlayerSheet({ player, index, onClose }: { player: PlayerState; index: C
             })}
           </div>
           <div className="small" style={{ marginTop: 6 }}>
-            Выполненные номера:{' '}
-            {Object.keys(player.completedTaskNumbers).length === 0
-              ? 'нет'
-              : Object.entries(player.completedTaskNumbers)
-                  .map(([code, numbers]) => `${code}: ${numbers.join(', ')}`)
-                  .join(' · ')}
+            Выполненные посещения:
           </div>
+          {player.visits.filter((visit) => visit.completed && visit.countsAsMain).length === 0 ? (
+            <div className="tiny muted">нет</div>
+          ) : (
+            <div className="stack" style={{ gap: 4 }}>
+              {player.visits
+                .filter((visit) => visit.completed && visit.countsAsMain)
+                .map((visit) => {
+                  const place = index.locationByCode.get(visit.locationCode)?.name ?? visit.locationCode;
+                  const sphere = visit.sphere ? index.spheres.find((item) => item.number === visit.sphere) : undefined;
+                  const task = visit.taskId ? index.tasks.find((item) => item.id === visit.taskId) : undefined;
+                  return (
+                    <div className="tiny" key={visit.id}>
+                      {place}
+                      {sphere ? ` · сфера ${sphere.number} «${sphere.name}»` : ''}
+                      {task ? ` · №${task.number} «${task.title}»` : ''}
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+          {Object.keys(player.completedTaskNumbers).length > 0 && (
+            <details style={{ marginTop: 6 }}>
+              <summary className="tiny muted" style={{ cursor: 'pointer' }}>
+                Все выполненные номера
+              </summary>
+              <div className="tiny muted" style={{ marginTop: 4 }}>
+                {Object.entries(player.completedTaskNumbers)
+                  .map(([code, numbers]) => `${index.locationByCode.get(code)?.name ?? code}: ${numbers.join(', ')}`)
+                  .join(' · ')}
+              </div>
+            </details>
+          )}
           {player.visits.some((visit) => visit.completed && !visit.countsAsMain) && (
             <div className="tiny muted" style={{ marginTop: 6 }}>
               Дополнительные места: {player.visits.filter((v) => v.completed && !v.countsAsMain).length}
@@ -194,7 +221,11 @@ export function PlayersScreen({ session, index }: { session: GameSession; index:
                   onClick={() => setSelected(item.id)}
                 >
                   <div className="row__title">
-                    {item.name} {item.finished ? '· завершил' : ''}
+                    {item.name}
+                    {item.locationCode && !item.finished
+                      ? ` · ${index.locationByCode.get(item.locationCode)?.name ?? item.locationCode}`
+                      : ''}
+                    {item.finished ? ' · завершил' : ''}
                   </div>
                   <div className="row__sub">
                     ⚡{item.resources.energy} 💰{item.resources.money} ⏳{item.resources.time} 📖

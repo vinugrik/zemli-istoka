@@ -46,9 +46,21 @@ interface AppState {
   message?: Message;
   index: ContentIndex;
   tab: Tab;
+  /** Куда открыть каталог по нажатию на локацию, сферу или карточку в шапке. */
+  catalogTarget?: CatalogTarget;
+  catalogNonce: number;
   contentCounts: Record<string, number>;
   fontScale: FontScale;
   lastBackupAt?: string;
+}
+
+export type CatalogSection = 'locations' | 'roads' | 'events' | 'tasks' | 'oils' | 'artifacts' | 'values' | 'rules' | 'meditations';
+
+export interface CatalogTarget {
+  section: CatalogSection;
+  locationCode?: string;
+  sphere?: number;
+  itemId?: string;
 }
 
 const initialState: AppState = {
@@ -59,6 +71,7 @@ const initialState: AppState = {
   saveState: 'idle',
   index: buildIndex(emptyBundle()),
   tab: 'turn',
+  catalogNonce: 0,
   contentCounts: {},
   fontScale: 'normal',
 };
@@ -131,6 +144,15 @@ class AppStore {
 
   setTab(tab: Tab): void {
     this.set({ tab });
+  }
+
+  /** Открыть каталог сразу на нужном разделе/земле/сфере/карточке. */
+  openCatalog(target: CatalogTarget): void {
+    this.set({
+      tab: 'catalog',
+      catalogTarget: target,
+      catalogNonce: this.state.catalogNonce + 1,
+    });
   }
 
   async setFontScale(scale: FontScale): Promise<void> {

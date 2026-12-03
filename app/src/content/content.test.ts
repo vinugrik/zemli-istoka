@@ -87,7 +87,7 @@ describe('ссылочная целостность', () => {
       const key = taskKey(task.locationCode, task.number);
       expect(seen.has(key), key).toBe(false);
       seen.add(key);
-      expect(contentIndex.taskByNumber.get(key)).toBe(task);
+      expect(contentIndex.taskByNumber.get(key)?.id, key).toBe(task.id);
     }
   });
 });
@@ -192,6 +192,31 @@ describe('качество текстов', () => {
         }
       }
     }
+  });
+
+  it('награда помощнику разобрана там, где она есть в тексте', () => {
+    const withHelper = contentIndex.tasks.filter((task) => (task.helperLimit ?? 0) > 0);
+    expect(withHelper.length).toBeGreaterThanOrEqual(10);
+    for (const task of withHelper) {
+      expect(task.helperText, task.id).toBeTruthy();
+      expect(Object.keys(task.helperReward ?? {}).length, task.id).toBeGreaterThan(0);
+      expect([1, 2], task.id).toContain(task.helperLimit);
+    }
+  });
+
+  it('сценарий ведущего извлечён из каталога дословно', () => {
+    const scenario = content.scenario ?? [];
+    const opening = scenario.find((item) => item.kind === 'speech');
+    const po53 = scenario.find((item) => item.id === 'SCENARIO-PO53');
+
+    expect(opening?.text.startsWith('Добро пожаловать')).toBe(true);
+    expect(opening?.text).toContain('Алхимик');
+    expect(opening?.text.length).toBeGreaterThan(2000);
+
+    expect(po53?.text).toContain('Назовите имя');
+    expect(po53?.text).toContain('без профессии');
+    expect(po53?.award).toContain('жетон Связей');
+    expect(po53?.gmNote?.length ?? 0).toBeGreaterThan(50);
   });
 
   it('награда разобрана в числа у большинства карточек', () => {

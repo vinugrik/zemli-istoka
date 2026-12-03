@@ -134,34 +134,55 @@ export interface Situation {
 
 /** Что происходит у путника сейчас — для главного экрана. */
 export function describeSituation(player: PlayerState, index: ContentIndex): Situation {
+  const place = player.locationCode ? index.locationByCode.get(player.locationCode)?.name : undefined;
   switch (player.phase) {
     case 'idle':
       return { title: 'Очередь не начата', detail: 'Нажмите «Начать очередь»' };
     case 'awaitStartLocation':
       return { title: 'Стартовый бросок', detail: 'D6 определяет первую землю. Базар в стартовом броске не участвует.' };
     case 'awaitSphere':
-      return { title: 'Нужна сфера', detail: 'D9: 1…9. Ключ девяти дверей можно применить вместо броска.' };
+      return {
+        title: place ? `Нужна сфера · ${place}` : 'Нужна сфера',
+        detail: 'D9: 1…9. Ключ девяти дверей можно применить вместо броска.',
+      };
     case 'awaitTask':
       return {
-        title: 'Нужна карточка',
+        title: place ? `Нужна карточка · ${place}` : 'Нужна карточка',
         detail: pendingVisit(player)?.kind === 'extra' ? 'D6: одна из шести карточек места' : 'D20: номер карточки этой земли',
       };
     case 'practice': {
       const execution = player.pendingTask;
       const task = execution ? index.taskByNumber.get(taskKey(execution.locationCode, execution.number)) : undefined;
+      const sphere = player.visits.find((visit) => visit.id === player.pendingTask?.visitId)?.sphere;
+      const sphereName = sphere ? index.spheres.find((item) => item.number === sphere)?.name : undefined;
+      const where = execution ? index.locationByCode.get(execution.locationCode)?.name : place;
+      const details = [sphereName ? `сфера ${sphere} «${sphereName}»` : '', task ? `карточка ${execution?.number} «${task.title}»` : '']
+        .filter(Boolean)
+        .join(' · ');
       return {
-        title: task ? `Практика: «${task.title}»` : 'Практика идёт',
-        detail: 'Самостоятельную практику можно закончить в начале своей очереди или позже — награда только после выполнения.',
+        title: task ? `Практика: «${task.title}»${where ? ` · ${where}` : ''}` : 'Практика идёт',
+        detail: [details, 'Самостоятельную практику можно закончить в начале своей очереди или позже — награда только после выполнения.']
+          .filter(Boolean)
+          .join(' '),
+      };
+    }
+    case 'oil': {
+      const pending = player.pendingOil;
+      const place = pending ? index.locationByCode.get(pending.locationCode)?.name : undefined;
+      const sphere = pending ? index.spheres.find((item) => item.number === pending.sphere) : undefined;
+      return {
+        title: place ? `Масло за ${place}` : 'Нужно масло',
+        detail: sphere ? `Подборка масла сферы ${sphere.number} «${sphere.name}».` : 'Выберите масло из подборки.',
       };
     }
     case 'atLocation':
       return player.deferredTask
         ? {
-            title: 'Быстрое прибытие',
+            title: place ? `Быстрое прибытие · ${place}` : 'Быстрое прибытие',
             detail: 'Сфера и карточка новой земли — в следующую свою очередь. Сейчас очередь можно передать.',
           }
         : {
-            title: 'Путник в локации',
+            title: place ? `Путник в локации · ${place}` : 'Путник в локации',
             detail: `Посещений: ${mainVisitCount(player)} из ${MAX_MAIN_VISITS}. Дальше — дорога, пауза или подработка.`,
           };
     case 'road':
@@ -178,7 +199,10 @@ export function describeSituation(player: PlayerState, index: ContentIndex): Sit
     case 'shortcut':
       return { title: 'Тропа', detail: 'Куда ведёт перенос: к дальнему концу дороги или обратно к ближнему.' };
     case 'miniPlace':
-      return { title: 'Обязательный сход', detail: 'D6: одна из шести карточек дополнительного места.' };
+      return {
+        title: place ? `Сход: ${place}` : 'Сход на дополнительное место',
+        detail: 'D6: одна из шести карточек дополнительного места.',
+      };
     case 'mustSkip':
       return { title: 'Пропуск очереди', detail: 'Заводь 16: без движения, задания и масла. После пропуска — 3 Энергии.' };
     case 'alchemist':
