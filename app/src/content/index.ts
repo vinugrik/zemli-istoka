@@ -11,10 +11,11 @@ import type { ContentBundle, ContentMeta } from './schema';
 import { buildIndex } from './build';
 
 import metaJson from './data/meta.json';
+import fingerprintJson from './data/fingerprint.json';
 
 const meta = metaJson as unknown as ContentMeta;
 
-export const CONTENT_VERSION: string = meta.version ?? '0';
+export const CONTENT_VERSION: string = `${meta.version ?? '0'}.${fingerprintJson.hash ?? '0'}`;
 
 async function loadParts(): Promise<{
   locations: ContentBundle['locations'];

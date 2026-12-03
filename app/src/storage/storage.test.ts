@@ -12,7 +12,8 @@ import {
   undoLastAction,
 } from './sessionRepo';
 import { applyCommand } from '../engine/reduce';
-import { buildIndex, loadContentBundle } from '../content';
+import { buildIndex, CONTENT_VERSION, loadContentBundle } from '../content';
+import { ensureContentSeeded } from './contentSeed';
 import type { GameSession } from '../engine/types';
 
 const contentIndex = buildIndex(await loadContentBundle());
@@ -23,6 +24,7 @@ async function fresh(): Promise<void> {
   await db.sessions.clear();
   await db.resolutions.clear();
   await db.meta.clear();
+  await db.content.clear();
 }
 
 async function startTurn(session: GameSession): Promise<GameSession> {
@@ -34,8 +36,19 @@ describe('сохранение партии', () => {
     await fresh();
   });
 
-  it('создаёт партию и сохраняет её в базе', async () => {
-    const row = await createNewSession(['Аня', 'Боря', 'Вера', 'Гоша', 'Даша'], AT);
+  it('пересевает контент, если части не хватает', async () => {
+    await ensureContentSeeded();
+    expect(await ensureContentSeeded()).toBe(false);
+
+    await db.content.delete('intro');
+    expect(await ensureContentSeeded()).toBe(true);
+
+    const row = await db.content.get('intro');
+    expect(row?.version).toBe(CONTENT_VERSION);
+    expect((row?.items as unknown[]).length).toBe(1);
+  });
+
+  it('создаёт партию и сохраняет её в базе', async () => {    const row = await createNewSession(['Аня', 'Боря', 'Вера', 'Гоша', 'Даша'], AT);
     const loaded = await loadSession(row.id);
     expect(loaded?.state.players).toHaveLength(5);
     expect(loaded?.contentVersion).toBe(row.contentVersion);

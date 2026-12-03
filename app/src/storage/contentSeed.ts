@@ -55,7 +55,11 @@ function partsOf(bundle: ContentBundle): Record<PartKey, unknown[]> {
  */
 export async function ensureContentSeeded(): Promise<boolean> {
   const seeded = await readMeta<string>('contentVersion', '');
-  if (seeded === CONTENT_VERSION) return false;
+  const rows = await db.content.toArray();
+  const complete =
+    rows.length > 0 &&
+    PARTS.every((key) => rows.some((row) => row.key === key && row.version === CONTENT_VERSION));
+  if (seeded === CONTENT_VERSION && complete) return false;
 
   const bundle = await loadContentBundle();
   const parts = partsOf(bundle);
