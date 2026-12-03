@@ -4,13 +4,14 @@ import { Banner, BigButton, Card, Screen } from '../ui';
 import type { GameSession } from '../../engine/types';
 import type { ContentIndex } from '../../content';
 import { checkForUpdates } from '../../pwa/update';
-import { downloadJson } from '../download';
+import { makeBackupFileName, saveJsonFile, saveResultMessage } from '../download';
 
 export function SettingsScreen({ session, index }: { session: GameSession; index: ContentIndex }) {
   const app = useApp();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [storage, setStorage] = useState<{ usage?: number; quota?: number }>({});
   const [updateText, setUpdateText] = useState('');
+  const [saveNote, setSaveNote] = useState('');
 
   useEffect(() => {
     void navigator.storage?.estimate?.().then((estimate) => {
@@ -19,10 +20,18 @@ export function SettingsScreen({ session, index }: { session: GameSession; index
   }, []);
 
   const exportBackup = async () => {
-    const json = await store.exportBackup();
-    if (!json) return;
-    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    downloadJson(json, `zemi-istoka-${stamp}.json`);
+    setSaveNote('Готовим файл…');
+    try {
+      const json = await store.exportBackup();
+      if (!json) {
+        setSaveNote('Партия не открыта — нечего сохранять.');
+        return;
+      }
+      const result = await saveJsonFile(json, makeBackupFileName());
+      setSaveNote(saveResultMessage(result));
+    } catch (error) {
+      setSaveNote(`Не удалось подготовить файл: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   const importFile = async (file: File | undefined) => {
@@ -69,6 +78,7 @@ export function SettingsScreen({ session, index }: { session: GameSession; index
           <BigButton variant="primary" onClick={() => void exportBackup()}>
             Экспортировать партию в файл
           </BigButton>
+          {saveNote && <div className="small" style={{ color: 'var(--accent)' }}>{saveNote}</div>}
           <label className="btn">
             Импортировать из файла
             <input
@@ -219,7 +229,7 @@ export function SettingsScreen({ session, index }: { session: GameSession; index
         )}
       </Card>
 
-      <div className="tiny muted center">Пульт ведущего · версия 0.19.1 · работает офлайн</div>
+      <div className="tiny muted center">Пульт ведущего · версия 0.19.2 · работает офлайн</div>
     </Screen>
   );
 }

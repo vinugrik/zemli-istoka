@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import type { ContentIndex } from '../../content';
 import type { GameSession, PlayerState } from '../../engine/types';
 import { store } from '../store';
-import { downloadJson } from '../download';
+import { makeBackupFileName, saveJsonFile, saveResultMessage } from '../download';
 import { BigButton, Card, Screen } from '../ui';
 
 /** Итог пути: посещения со сферами, карточки и выбранные масла. */
@@ -70,11 +71,20 @@ export function JourneySummary({ player, index }: { player: PlayerState; index: 
 
 /** Партия завершена: все путники прошли личный путь. */
 export function FinishedScreen({ session, index }: { session: GameSession; index: ContentIndex }) {
+  const [note, setNote] = useState('');
   const exportBackup = async () => {
-    const json = await store.exportBackup();
-    if (!json) return;
-    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    downloadJson(json, `zemi-istoka-${stamp}.json`);
+    setNote('Готовим файл…');
+    try {
+      const json = await store.exportBackup();
+      if (!json) {
+        setNote('Партия не открыта — нечего сохранять.');
+        return;
+      }
+      const result = await saveJsonFile(json, makeBackupFileName());
+      setNote(saveResultMessage(result));
+    } catch (error) {
+      setNote(`Не удалось подготовить файл: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   return (
@@ -91,6 +101,11 @@ export function FinishedScreen({ session, index }: { session: GameSession; index
           <BigButton variant="primary" onClick={() => void exportBackup()}>
             Экспортировать партию
           </BigButton>
+          {note && (
+            <div className="small" style={{ color: 'var(--accent)', marginTop: 8 }}>
+              {note}
+            </div>
+          )}
         </div>
       </Card>
 
