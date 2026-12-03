@@ -54,7 +54,17 @@ interface AppState {
   lastBackupAt?: string;
 }
 
-export type CatalogSection = 'locations' | 'roads' | 'events' | 'tasks' | 'oils' | 'artifacts' | 'values' | 'rules' | 'meditations';
+export type CatalogSection =
+  | 'locations'
+  | 'spheres'
+  | 'roads'
+  | 'events'
+  | 'tasks'
+  | 'oils'
+  | 'artifacts'
+  | 'values'
+  | 'rules'
+  | 'meditations';
 
 export interface CatalogTarget {
   section: CatalogSection;

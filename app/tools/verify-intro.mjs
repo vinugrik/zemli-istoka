@@ -33,8 +33,11 @@ try {
   const introText = await page.locator('body').innerText();
   const hasOpening = introText.includes('Добро пожаловать');
   const hasScroll = introText.toLowerCase().includes('путевой свиток');
-  const hasLocations = introText.includes('Древний лес') && introText.includes('Тихая заводь');
+  const hasLocations = introText.includes('Древнем лесу') && introText.includes('Тихой заводи');
   const hasResources = introText.includes('Энергия') && introText.includes('Связи');
+  const hasOwnerTitle = introText.includes('Приветствие и знакомство с игрой Земли истока');
+  const lower = introText.toLowerCase();
+  const hasSections = lower.includes('с чем вы пришли') && lower.includes('начинаем путешествие');
 
   await page.getByText('Дальше: имена путников').click();
   const inputs = page.locator('input[id^="name-"]');
@@ -56,7 +59,7 @@ try {
     JSON.stringify(
       {
         ok: true,
-        intro: { hasOpening, hasScroll, hasLocations, hasResources },
+        intro: { hasOpening, hasScroll, hasLocations, hasResources, hasOwnerTitle, hasSections },
         fields: count,
         setup: { introAwarded, expected: 5 },
         connectionsShown,
@@ -67,7 +70,7 @@ try {
     ),
   );
 
-  if (!hasOpening || !hasScroll || !hasLocations || !hasResources) process.exitCode = 1;
+  if (!hasOpening || !hasScroll || !hasLocations || !hasResources || !hasOwnerTitle || !hasSections) process.exitCode = 1;
   if (count !== 5 || introAwarded !== 5 || !connectionsShown) process.exitCode = 1;
 } catch (error) {
   console.log(JSON.stringify({ ok: false, error: String(error), errors }, null, 2));

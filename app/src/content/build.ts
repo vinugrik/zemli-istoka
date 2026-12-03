@@ -19,8 +19,10 @@ import type {
   ScenarioSection,
   ShortcutDef,
   SphereDef,
+  SphereSpot,
   TaskDef,
   ValueDef,
+  IntroScript,
 } from './schema';
 
 export interface ContentIndex {
@@ -46,6 +48,10 @@ export interface ContentIndex {
   rules: RuleSection[];
   /** Сценарий ведущего: вступление и ПО-53. */
   scenario: ScenarioSection[];
+  /** Вступление в редакции владельца. */
+  intro?: IntroScript;
+  /** Сферы в землях. */
+  sphereSpots: SphereSpot[];
 }
 
 export function taskKey(locationCode: string, number: number): string {
@@ -77,6 +83,8 @@ export function buildIndex(bundle: ContentBundle): ContentIndex {
     meditations: bundle.meditations,
     rules: bundle.rules ?? [],
     scenario: bundle.scenario ?? [],
+    intro: bundle.intro,
+    sphereSpots: bundle.sphereSpots ?? [],
   };
 
   for (const road of bundle.roads) index.roadByCode.set(road.code, road);

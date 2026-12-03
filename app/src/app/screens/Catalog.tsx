@@ -4,11 +4,22 @@ import type { Block } from '../../content/schema';
 import { isDraftStatus } from '../../content/schema';
 import { BigButton, Blocks, Card, Row, Screen, Seg } from '../ui';
 
-type Section = 'rules' | 'locations' | 'roads' | 'events' | 'tasks' | 'oils' | 'artifacts' | 'values' | 'meditations';
+type Section =
+  | 'rules'
+  | 'locations'
+  | 'spheres'
+  | 'roads'
+  | 'events'
+  | 'tasks'
+  | 'oils'
+  | 'artifacts'
+  | 'values'
+  | 'meditations';
 
 const SECTIONS: { key: Section; label: string }[] = [
   { key: 'rules', label: 'Порядок' },
   { key: 'locations', label: 'Места' },
+  { key: 'spheres', label: 'Сферы' },
   { key: 'roads', label: 'Дороги' },
   { key: 'events', label: 'Встречи' },
   { key: 'tasks', label: 'Карточки' },
@@ -303,6 +314,57 @@ export function CatalogScreen({
             проекта.
           </div>
         </Card>
+      )}
+
+      {section === 'spheres' && !sphere && (
+        <Card title="Сферы жизни">
+          <div className="tiny muted" style={{ marginBottom: 8 }}>
+            Девять сфер D9. Внутри каждой — как она звучит в каждой земле.
+          </div>
+          <div className="list">
+            {index.spheres.map((item) => (
+              <Row
+                key={item.number}
+                title={`${item.number}. ${item.name}`}
+                sub={item.short}
+                onClick={() => setSphere(item.number)}
+              />
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {section === 'spheres' && sphere && (
+        <>
+          <BigButton small variant="ghost" onClick={() => setSphere(null)}>
+            ← Все сферы
+          </BigButton>
+          {(() => {
+            const definition = index.spheres.find((item) => item.number === sphere);
+            const spots = index.sphereSpots.filter((spot) => spot.sphere === sphere);
+            return (
+              <>
+                <Card title={definition ? `Сфера ${sphere} · ${definition.name}` : `Сфера ${sphere}`}>
+                  {definition?.blocks && <Blocks blocks={definition.blocks} />}
+                </Card>
+                <Card title="В землях">
+                  <div className="stack">
+                    {spots.map((spot) => (
+                      <details key={spot.id}>
+                        <summary style={{ cursor: 'pointer' }}>
+                          {index.locationByCode.get(spot.locationCode)?.name ?? spot.locationCode}
+                        </summary>
+                        <div style={{ marginTop: 8 }}>
+                          <Blocks blocks={spot.blocks} />
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                </Card>
+              </>
+            );
+          })()}
+        </>
       )}
 
       {section === 'locations' && (

@@ -282,9 +282,36 @@ export interface RuleSection {
   status: ContentStatus;
 }
 
-/** Сценарий ведущего: вступительное слово и первое общее задание. */
-export interface ScenarioSection {
+/** Вступление, отредактированное владельцем: разделы с абзацами. */
+export interface IntroParagraph {
+  text: string;
+  /** Указание ведущей (в источнике выделено курсивом). */
+  gm?: boolean;
+}
+
+export interface IntroSection {
   id: string;
+  title: string;
+  paragraphs: IntroParagraph[];
+}
+
+export interface IntroScript {
+  title: string;
+  note?: string;
+  sections: IntroSection[];
+}
+
+/** Описание сферы в конкретной земле (SPOT-<земля>-<номер>). */
+export interface SphereSpot {
+  id: string;
+  locationCode: string;
+  sphere: number;
+  title: string;
+  blocks: Block[];
+}
+
+/** Сценарий ведущего: вступительное слово и первое общее задание. */
+export interface ScenarioSection {  id: string;
   title: string;
   kind: 'speech' | 'task';
   /** Дословный текст для чтения вслух. */
@@ -319,6 +346,10 @@ export interface ContentBundle {
   rules?: RuleSection[];
   /** Вступление и первое общее задание. */
   scenario?: ScenarioSection[];
+  /** Вступление в редакции владельца: разделы для чтения вслух. */
+  intro?: IntroScript;
+  /** Описания сфер по землям из каталога 01. */
+  sphereSpots?: SphereSpot[];
 }
 
 /** Пометка «этот текст не утверждён» — выводится в интерфейсе рядом с текстом. */

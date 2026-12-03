@@ -88,6 +88,11 @@ describe('интерфейс рендерится без падений', () => 
     );
     expect(oils).toContain('Сфера 1');
     expect(oils).toContain('семь масел');
+
+    const spherePage = renderToString(<CatalogScreen index={index} initial={{ section: 'spheres', sphere: 1 }} />);
+    expect(spherePage).toContain('Сфера 1');
+    expect(spherePage).toContain('В землях');
+    expect(spherePage).toContain('Древний лес');
   });
 
   it('путники, история и настройки рендерятся', () => {

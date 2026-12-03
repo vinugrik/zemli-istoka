@@ -680,8 +680,7 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
                 className="tag"
                 onClick={() =>
                   store.openCatalog({
-                    section: 'oils',
-                    locationCode: player.locationCode,
+                    section: 'spheres',
                     sphere: sphereChip.number,
                   })
                 }

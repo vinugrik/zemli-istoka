@@ -29,22 +29,40 @@ async function loadParts(): Promise<{
   meditations: ContentBundle['meditations'];
   resources: ContentBundle['resources'];
   scenario: ContentBundle['scenario'];
+  intro: ContentBundle['intro'];
+  sphereSpots: ContentBundle['sphereSpots'];
 }> {
-  const [locations, spheres, roads, events, shortcuts, tasks, oilSets, artifacts, values, meditations, resources, scenario] =
-    await Promise.all([
-      import('./data/locations.json'),
-      import('./data/spheres.json'),
-      import('./data/roads.json'),
-      import('./data/events.json'),
-      import('./data/shortcuts.json'),
-      import('./data/tasks.json'),
-      import('./data/oilsets.json'),
-      import('./data/artifacts.json'),
-      import('./data/values.json'),
-      import('./data/meditations.json'),
-      import('./data/resources.json'),
-      import('./data/scenario.json'),
-    ]);
+  const [
+    locations,
+    spheres,
+    roads,
+    events,
+    shortcuts,
+    tasks,
+    oilSets,
+    artifacts,
+    values,
+    meditations,
+    resources,
+    scenario,
+    intro,
+    sphereSpots,
+  ] = await Promise.all([
+    import('./data/locations.json'),
+    import('./data/spheres.json'),
+    import('./data/roads.json'),
+    import('./data/events.json'),
+    import('./data/shortcuts.json'),
+    import('./data/tasks.json'),
+    import('./data/oilsets.json'),
+    import('./data/artifacts.json'),
+    import('./data/values.json'),
+    import('./data/meditations.json'),
+    import('./data/resources.json'),
+    import('./data/scenario.json'),
+    import('./data/intro.json'),
+    import('./data/sphere-spots.json'),
+  ]);
 
   return {
     locations: locations.default as unknown as ContentBundle['locations'],
@@ -59,6 +77,8 @@ async function loadParts(): Promise<{
     meditations: meditations.default as unknown as ContentBundle['meditations'],
     resources: resources.default as unknown as ContentBundle['resources'],
     scenario: scenario.default as unknown as ContentBundle['scenario'],
+    intro: intro.default as unknown as ContentBundle['intro'],
+    sphereSpots: sphereSpots.default as unknown as ContentBundle['sphereSpots'],
   };
 }
 
@@ -92,6 +112,7 @@ export function emptyBundle(): ContentBundle {
     resources: [],
     rules: [],
     scenario: [],
+    sphereSpots: [],
   };
 }
 

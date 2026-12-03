@@ -23,6 +23,8 @@ const PARTS = [
   'resources',
   'rules',
   'scenario',
+  'intro',
+  'sphereSpots',
 ] as const;
 
 type PartKey = (typeof PARTS)[number];
@@ -42,6 +44,8 @@ function partsOf(bundle: ContentBundle): Record<PartKey, unknown[]> {
     resources: bundle.resources,
     rules: bundle.rules ?? [],
     scenario: bundle.scenario ?? [],
+    intro: bundle.intro ? [bundle.intro] : [],
+    sphereSpots: bundle.sphereSpots ?? [],
   };
 }
 
@@ -86,7 +90,10 @@ export async function loadContent(): Promise<{ bundle: ContentBundle; index: Con
     resources: pick('resources'),
     rules: pick('rules'),
     scenario: pick('scenario'),
+    sphereSpots: pick('sphereSpots'),
   };
+  // Вступление хранится одним объектом, а не списком.
+  bundle.intro = pick<NonNullable<ContentBundle['intro']>>('intro')[0];
 
   return { bundle, index: buildIndex(bundle) };
 }

@@ -28,12 +28,12 @@ const locationOk = locationText.includes('Древний лес') && locationTex
 // Назад в ход и клик по метке сферы.
 await page.getByText('Ход', { exact: true }).click();
 await page.locator('button.tag', { hasText: 'сфера' }).first().click();
-await page.getByText('семь масел').first().waitFor({ timeout: 10000 });
+await page.getByText('В землях').first().waitFor({ timeout: 10000 });
 const oilText = await page.locator('body').innerText();
 
 const report = {
   locationOk,
-  sphereOk: oilText.toLowerCase().includes('сфера 1') && oilText.toLowerCase().includes('семь масел'),
+  sphereOk: oilText.toLowerCase().includes('сфера 1') && oilText.toLowerCase().includes('в землях'),
   errors,
 };
 console.log(JSON.stringify(report, null, 2));

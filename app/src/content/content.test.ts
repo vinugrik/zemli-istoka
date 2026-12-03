@@ -194,6 +194,21 @@ describe('качество текстов', () => {
     }
   });
 
+  it('вступление владельца и сферы по землям загружены', () => {
+    expect(content.intro?.title).toContain('Приветствие и знакомство');
+    expect(content.intro?.sections.length).toBeGreaterThanOrEqual(7);
+    expect(content.intro?.sections[0]?.paragraphs.some((item) => item.text.includes('Добро пожаловать'))).toBe(
+      true,
+    );
+    expect(content.intro?.sections.some((section) => section.paragraphs.some((item) => item.gm))).toBe(true);
+
+    const spots = content.sphereSpots ?? [];
+    expect(spots.length).toBeGreaterThanOrEqual(60);
+    expect(spots.filter((spot) => spot.sphere === 1).length).toBeGreaterThanOrEqual(7);
+    const forest = spots.find((spot) => spot.locationCode === 'forest' && spot.sphere === 1);
+    expect(forest?.blocks.length ?? 0).toBeGreaterThan(0);
+  });
+
   it('награда помощнику разобрана там, где она есть в тексте', () => {
     const withHelper = contentIndex.tasks.filter((task) => (task.helperLimit ?? 0) > 0);
     expect(withHelper.length).toBeGreaterThanOrEqual(10);
