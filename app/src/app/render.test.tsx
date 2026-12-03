@@ -75,6 +75,21 @@ describe('интерфейс рендерится без падений', () => 
     expect(html).toContain('Связи');
   });
 
+  it('каталог открывает конкретную локацию и подборку масел по ссылке', () => {
+    const location = renderToString(
+      <CatalogScreen index={index} initial={{ section: 'locations', locationCode: 'forest' }} />,
+    );
+    expect(location).toContain('Древний лес');
+    expect(location).toContain('основное место');
+    expect(location).not.toContain('Все места');
+
+    const oils = renderToString(
+      <CatalogScreen index={index} initial={{ section: 'oils', locationCode: 'forest', sphere: 1 }} />,
+    );
+    expect(oils).toContain('Сфера 1');
+    expect(oils).toContain('семь масел');
+  });
+
   it('путники, история и настройки рендерятся', () => {
     const state = session();
     expect(renderToString(<PlayersScreen session={state} index={index} />)).toContain('Путники');

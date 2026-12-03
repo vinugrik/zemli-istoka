@@ -38,6 +38,19 @@ export function JourneySummary({ player, index }: { player: PlayerState; index: 
       })}
 
       <div className="card card--flat">
+        <div className="card__title">Встречи и решения</div>
+        {(player.eventLog ?? []).length === 0 ? (
+          <div className="small muted">Встреч не было.</div>
+        ) : (
+          (player.eventLog ?? []).map((entry, position) => (
+            <div className="small" key={`${entry.eventId}-${position}`}>
+              <strong>{entry.title}</strong> — {entry.choice}
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="card card--flat">
         <div className="card__title">Масла</div>
         {player.oils.length === 0 && <div className="small muted">нет</div>}
         {player.oils.map((oil) => {

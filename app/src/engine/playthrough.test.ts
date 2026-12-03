@@ -318,6 +318,8 @@ describe('итог встречи', () => {
     expect(player.lastEventResult?.title).toBe('Волки у опушки');
     expect(player.lastEventResult?.ending?.length ?? 0).toBeGreaterThan(20);
     expect(player.lastEventResult?.changes.knowledge).toBe(1);
+    expect(player.eventLog?.[0]?.title).toBe('Волки у опушки');
+    expect(player.eventLog?.[0]?.choice).toContain('При 3 Знаниях');
 
     const acked = applyCommand(result.state, { type: 'ACK_EVENT_RESULT', at: AT }, index).state;
     expect(acked.players[0]?.lastEventResult).toBeUndefined();

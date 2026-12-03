@@ -27,6 +27,7 @@ const PHASES: PlayerPhase[] = [
   'awaitSphere',
   'awaitTask',
   'practice',
+  'oil',
   'atLocation',
   'road',
   'event',
@@ -199,6 +200,26 @@ function normalizePlayer(value: unknown, index: number): PlayerState {
       raw.scheduledSkip && typeof raw.scheduledSkip === 'object'
         ? { reason: 'bay16', award: normalizeResources(raw.scheduledSkip.award) }
         : undefined,
+    oilDue:
+      raw.oilDue && typeof raw.oilDue === 'object'
+        ? {
+            locationCode: asString(raw.oilDue.locationCode),
+            sphere: Math.trunc(asNumber(raw.oilDue.sphere, 1)),
+            visitId: asString(raw.oilDue.visitId),
+          }
+        : undefined,
+    phaseAfterOil: PHASES.includes(raw.phaseAfterOil as PlayerPhase)
+      ? (raw.phaseAfterOil as PlayerPhase)
+      : undefined,
+    eventLog: asArray<unknown>(raw.eventLog)
+      .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
+      .map((item) => ({
+        eventId: asString(item.eventId),
+        title: asString(item.title),
+        choice: asString(item.choice),
+        at: asString(item.at),
+      }))
+      .filter((entry) => entry.eventId.length > 0),
     activeEvent:
       raw.activeEvent && typeof raw.activeEvent === 'object'
         ? {

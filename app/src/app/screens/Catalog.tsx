@@ -51,7 +51,13 @@ export function CatalogScreen({
   const [section, setSection] = useState<Section>(initial?.section ?? 'locations');
   const [locationCode, setLocationCode] = useState<string | null>(initial?.locationCode ?? null);
   const [sphere, setSphere] = useState<number | null>(initial?.sphere ?? null);
-  const [itemId, setItemId] = useState<string | null>(initial?.itemId ?? null);
+  const [itemId, setItemId] = useState<string | null>(() => {
+    if (initial?.itemId) return initial.itemId;
+    if (initial?.section === 'locations' && initial.locationCode) {
+      return index.locationByCode.get(initial.locationCode)?.id ?? null;
+    }
+    return null;
+  });
   const [query, setQuery] = useState('');
 
   const reset = () => {
@@ -417,7 +423,10 @@ export function CatalogScreen({
       )}
 
       {section === 'oils' && locationCode && sphere && (
-        <Card title="Подборка · семь масел">
+        <Card title={`Сфера ${sphere} · ${index.spheres.find((item) => item.number === sphere)?.name ?? ''}`}>
+          <div className="tiny muted" style={{ marginBottom: 8 }}>
+            {index.locationByCode.get(locationCode)?.name ?? locationCode} · семь масел этой сферы
+          </div>
           <BigButton small variant="ghost" onClick={() => setSphere(null)}>
             ← Сферы
           </BigButton>

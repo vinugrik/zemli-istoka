@@ -7,6 +7,7 @@ import type { GameSession, PlayerState } from '../../engine/types';
 import { store } from '../store';
 import { BigButton, Card, ResourceChips, Screen } from '../ui';
 import { JourneySummary } from './Journey';
+import { artifactSummary } from './TurnPanels';
 import type { ContentIndex } from '../../content';
 
 const now = () => new Date().toISOString();
@@ -93,10 +94,13 @@ function PlayerSheet({ player, index, onClose }: { player: PlayerState; index: C
               const definition = index.artifactById.get(holding.artifactId);
               return (
                 <div className="inline" key={holding.id}>
-                  <span className="grow small">
-                    {definition?.name ?? holding.artifactId}
-                    {holding.oneShot ? ' · разовый' : ''}
-                  </span>
+                  <div className="grow">
+                    <div className="small">
+                      {definition?.name ?? holding.artifactId}
+                      {holding.oneShot ? ' · разовый' : ''}
+                    </div>
+                    {definition && <div className="tiny muted">{artifactSummary(definition)}</div>}
+                  </div>
                   <BigButton
                     small
                     onClick={() =>

@@ -1,7 +1,7 @@
 {
   "name": "zemi-istoka-console",
   "private": true,
-  "version": "0.21.0",
+  "version": "0.22.0",
   "type": "module",
   "description": "Пульт ведущего настольной игры «Земли истока» — офлайн PWA для iPhone",
   "scripts": {

@@ -167,6 +167,8 @@ export interface PlayerState {
   phaseAfterOil?: PlayerPhase;
   /** Итог последней встречи, пока ведущий его не закрыл. */
   lastEventResult?: EventResultState;
+  /** Встречи и выбранные решения — для личного итога путника. */
+  eventLog?: { eventId: string; title: string; choice: string; at: string }[];
   /** Только что полученный артефакт: показывается до следующего действия. */
   lastArtifact?: { artifactId: string; source: string; at: string };
   /** Посещение, к которому сейчас привязана выдача сферы и карточки. */

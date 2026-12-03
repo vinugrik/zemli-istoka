@@ -994,6 +994,10 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
         changes: diffResources(resourcesBefore, player.resources),
         at: command.at,
       };
+      player.eventLog = [
+        ...(player.eventLog ?? []),
+        { eventId: event.id, title: event.title, choice: variant.label, at: command.at },
+      ];
       ctx.log.push({
         kind: 'event',
         text: `${player.name}: «${event.title}» — ${variant.label}`,
@@ -1090,6 +1094,10 @@ export function applyCommand(state: GameSession, command: Command, index: Conten
         changes: diffResources(resourcesBefore, player.resources),
         at: command.at,
       };
+      player.eventLog = [
+        ...(player.eventLog ?? []),
+        { eventId: event.id, title: event.title, choice: option.label, at: command.at },
+      ];
       ctx.log.push({
         kind: 'event',
         text: `${player.name}: «${event.title}» — ${option.label} (${outcome})`,

@@ -77,6 +77,25 @@ describe('миграция структуры партии', () => {
     expect(migrated.players[0]?.phase).toBe('idle');
   });
 
+  it('сохраняет журнал встреч и отложенное масло при импорте', () => {
+    const migrated = migrateSession({
+      players: [
+        {
+          name: 'Аня',
+          phase: 'oil',
+          oilDue: { locationCode: 'forest', sphere: 3, visitId: 'v-1' },
+          phaseAfterOil: 'road',
+          eventLog: [{ eventId: 'EVENT-D1-3', title: 'Волки у опушки', choice: 'Отвлечь', at: '2026-12-01T10:00:00.000Z' }],
+        },
+      ],
+    });
+    const player = migrated.players[0]!;
+    expect(player.phase).toBe('oil');
+    expect(player.oilDue).toEqual({ locationCode: 'forest', sphere: 3, visitId: 'v-1' });
+    expect(player.phaseAfterOil).toBe('road');
+    expect(player.eventLog?.[0]?.title).toBe('Волки у опушки');
+  });
+
   it('создаёт минимальную структуру из огрызка данных', () => {
     const migrated = migrateSession({ players: [{ name: 'Один' }] });
     expect(migrated.players).toHaveLength(1);

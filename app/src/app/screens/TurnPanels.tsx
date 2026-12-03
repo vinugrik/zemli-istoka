@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { ContentIndex } from '../../content';
+import type { Block } from '../../content';
 import type { GameSession, PlayerState } from '../../engine/types';
 import { BAZAAR_ARTIFACT_PRICE, BAZAAR_SERVICES, BOTTLE_LANDS, CHARTER_EXCHANGES } from '../../engine/tables';
 import type { CharterExchange } from '../../engine/tables';
@@ -88,6 +89,16 @@ export function BazaarPanel({ player, onBuy }: { player: PlayerState; onBuy: () 
   );
 }
 
+/** Короткая суть артефакта для выбора: первая фраза эффекта или описания. */
+function blockText(block: Block): string {
+  return block.kind === 'ul' || block.kind === 'ol' ? block.items.join('; ') : block.text;
+}
+
+export function artifactSummary(artifact: { effectBlocks: Block[]; blocks: Block[] }): string {
+  const text = [...artifact.effectBlocks, ...artifact.blocks].map(blockText).filter(Boolean).join(' ');
+  return text.length > 170 ? `${text.slice(0, 167).trimEnd()}…` : text;
+}
+
 export function ArtifactPicker({
   session,
   index,
@@ -152,7 +163,10 @@ export function ArtifactPicker({
           >
             <div className="row__main">
               <div className="row__title">{artifact.name}</div>
-              <div className="row__sub">{artifact.oneShot ? 'разовый' : 'постоянный'}</div>
+              <div className="row__sub">
+                {artifact.oneShot ? 'разовый' : 'постоянный'}
+                {artifactSummary(artifact) ? ` · ${artifactSummary(artifact)}` : ''}
+              </div>
             </div>
             <span className="tag">в запасе: {session.artifactSupply[artifact.id]}</span>
           </button>
@@ -209,7 +223,10 @@ export function ScrollSheet({
                   {active ? '✓ ' : ''}
                   {artifact.name}
                 </div>
-                <div className="row__sub">в запасе: {session.artifactSupply[artifact.id]}</div>
+                <div className="row__sub">
+                  в запасе: {session.artifactSupply[artifact.id]}
+                  {artifactSummary(artifact) ? ` · ${artifactSummary(artifact)}` : ''}
+                </div>
               </div>
             </button>
           );

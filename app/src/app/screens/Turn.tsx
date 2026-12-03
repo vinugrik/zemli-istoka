@@ -567,6 +567,8 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
   const [cartDice, setCartDice] = useState<number[]>([]);
   const [showForce, setShowForce] = useState(false);
   const [confirmEarly, setConfirmEarly] = useState(false);
+  const [earlyPlayerId, setEarlyPlayerId] = useState<string | null>(null);
+  const earlyPlayer = earlyPlayerId ? session.players.find((item) => item.id === earlyPlayerId) : undefined;
   const [sheet, setSheet] = useState<null | 'star' | 'buy' | 'hint' | 'lantern' | 'bottle' | 'arrow' | 'charter' | 'scroll'>(null);
   const [useCloak, setUseCloak] = useState(false);
   const [compass, setCompass] = useState<0 | 2 | -2>(0);
@@ -612,6 +614,15 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
     : openVisit?.taskId
       ? index.tasks.find((item) => item.id === openVisit.taskId)
       : undefined;
+
+  const activeTraversal = player?.traversal;  const activeRoad = activeTraversal ? index.roadByCode.get(activeTraversal.roadCode) : undefined;
+  const roadInfo = activeRoad
+    ? {
+        code: activeRoad.code,
+        fromName: index.locationByCode.get(activeRoad.fromCode)?.name ?? activeRoad.fromCode,
+        toName: index.locationByCode.get(activeRoad.toCode)?.name ?? activeRoad.toCode,
+      }
+    : undefined;
   const hintInVisit = !!player && !!hintVisit && ['awaitTask', 'practice', 'miniPlace'].includes(player.phase);
   const hintInRoad = !!player?.traversal && !!player && ['road', 'event', 'shortcut'].includes(player.phase);
   const hintAvailable = hintInVisit ? !hintVisit?.hintUsed : hintInRoad ? !player?.traversal?.hintUsed : false;
@@ -651,7 +662,14 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
               <button
                 type="button"
                 className="tag"
-                onClick={() => store.openCatalog({ section: 'locations', locationCode: player.locationCode })}
+                onClick={() => {
+                  const location = index.locationByCode.get(player.locationCode!);
+                  store.openCatalog({
+                    section: 'locations',
+                    locationCode: player.locationCode,
+                    itemId: location?.id,
+                  });
+                }}
               >
                 {index.locationByCode.get(player.locationCode)?.name ?? player.locationCode}
               </button>
@@ -771,6 +789,28 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
             </Card>
           );
         })()}
+
+      {earlyPlayer && (
+        <Card title={`Досрочный выход · ${earlyPlayer.name}`}>
+          <div className="small">
+            Путник покинул партию. Ниже — что он успел пройти и какие масла получил; три посещения не зачитываются.
+          </div>
+          <div className="small" style={{ marginTop: 8 }}>
+            Масла:{' '}
+            {earlyPlayer.oils.length === 0
+              ? 'нет'
+              : earlyPlayer.oils.map((oil) => `${oil.oilName} (${oil.locationCode})`).join(', ')}
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <JourneySummary player={earlyPlayer} index={index} />
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <BigButton variant="primary" onClick={() => setEarlyPlayerId(null)}>
+              Продолжить партию
+            </BigButton>
+          </div>
+        </Card>
+      )}
 
       {player?.phase === 'awaitStartLocation' && (
         <Card title="Стартовая земля · D6">
@@ -956,16 +996,27 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
       )}
 
       {player?.phase === 'shortcut' && (
-        <Card title="Тропа">
+        <Card title={roadInfo ? `Тропа · ${roadInfo.code}` : 'Тропа'}>
+          <div className="small">
+            {roadInfo
+              ? `Дорога ${roadInfo.code}: ${roadInfo.fromName} — ${roadInfo.toName} · клетка ${roadInfo.code}/${
+                  position?.cellNumber ?? '—'
+                }.`
+              : 'Короткий путь по дороге.'}
+          </div>
+          <Banner kind="info">
+            Ведущему: «Вы попали на развилку и понимаете, что нашли короткий путь. Что выберете: «
+            {roadInfo?.toName ?? 'дальний конец'}» или «{roadInfo?.fromName ?? 'ближний конец'}»?»
+          </Banner>
           <div className="stack">
             <BigButton
               variant="primary"
               onClick={() => store.run({ type: 'SHORTCUT', target: 'far', at: now() })}
             >
-              К дальнему концу дороги
+              К дальнему концу · {roadInfo?.toName ?? 'место назначения'}
             </BigButton>
             <BigButton variant="ghost" onClick={() => store.run({ type: 'SHORTCUT', target: 'near', at: now() })}>
-              К ближнему концу дороги
+              К ближнему концу · {roadInfo?.fromName ?? 'начало дороги'}
             </BigButton>
             <div className="tiny muted">Перенос бесплатный, без проверки; шаг входа потом отдельный.</div>
           </div>
@@ -1071,8 +1122,11 @@ export function TurnScreen({ session, index }: { session: GameSession; index: Co
                     small
                     variant="danger"
                     onClick={() => {
+                      const finishedId = player?.id ?? null;
                       setConfirmEarly(false);
-                      void store.run({ type: 'FINISH_EARLY', at: now() });
+                      void store.run({ type: 'FINISH_EARLY', at: now() }).then((ok) => {
+                        if (ok && finishedId) setEarlyPlayerId(finishedId);
+                      });
                     }}
                   >
                     Да, выходит

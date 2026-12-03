@@ -196,8 +196,19 @@ export function describeSituation(player: PlayerState, index: ContentIndex): Sit
       const event = player.activeEvent ? index.eventById.get(player.activeEvent.eventId) : undefined;
       return { title: event ? `Встреча: «${event.title}»` : 'Встреча', detail: 'Разрешите событие по тексту.' };
     }
-    case 'shortcut':
-      return { title: 'Тропа', detail: 'Куда ведёт перенос: к дальнему концу дороги или обратно к ближнему.' };
+    case 'shortcut': {
+      const road = player.traversal ? index.roadByCode.get(player.traversal.roadCode) : undefined;
+      if (!road) return { title: 'Тропа', detail: 'Куда ведёт перенос: к дальнему концу дороги или обратно к ближнему.' };
+      const from = index.locationByCode.get(road.fromCode)?.name ?? road.fromCode;
+      const to = index.locationByCode.get(road.toCode)?.name ?? road.toCode;
+      const position = roadPosition(player, index);
+      return {
+        title: `Тропа на ${road.code}`,
+        detail: `Дорога ${road.code}: ${from} — ${to}${
+          position?.cellNumber ? `, клетка ${road.code}/${position.cellNumber}` : ''
+        }. Выберите, к какому концу перенестись.`,
+      };
+    }
     case 'miniPlace':
       return {
         title: place ? `Сход: ${place}` : 'Сход на дополнительное место',
